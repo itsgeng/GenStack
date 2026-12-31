@@ -6,24 +6,36 @@ GenStack takes a lot of inspiration from our overlord [Poteto](https://x.com/pot
 
 Give an AI agent a target. The Lead plans the work, assigns a worker and reviewer to each task, then **assembles, builds and tests the complete deliverable**. You get the result, the checks and the design choices it made along the way.
 
+[Install](#install) · [Start a project](#start-a-project) · [Live dashboard](#live-dashboard) · [Workflow diagram](#how-it-works)
+
 ## Install
 
-Run this in a terminal with Git and a current [Node.js LTS](https://nodejs.org/) installed.
+### Codex
+
+The full installer puts GenStack in `~/.agents/skills/genstack` and sets the [Codex concurrent subagent limit](https://developers.openai.com/codex/config-reference/) to **100** for all projects using your Codex home. It backs up changed files and leaves unrelated settings alone. The Lead chooses how many agents to use for each project. The host and your usage limits still apply.
+
+With Node.js, Git and Python 3.11 or later, run this once and start a fresh Codex session.
+
+```sh
+npx --yes --package=github:itsgeng/GenStack genstack
+```
+
+From a downloaded checkout, run `python install.py` instead. Add `--dry-run` to preview the changes. The installer updates `agents.max_concurrent_threads_per_session` in `$CODEX_HOME/config.toml`, normally `~/.codex/config.toml`. It prints backup paths when it replaces a skill or updates existing settings. To undo the limit change, restore just that setting from the backup.
+
+<details>
+<summary>Skill only, with existing agent limits</summary>
+
+The [Skills CLI](https://skills.sh/docs/cli) and Codex's built-in skill installer copy the skill without running GenStack's configuration step. These routes are useful for other hosts or keeping your existing Codex settings.
 
 ```sh
 npx skills add itsgeng/GenStack -g
 ```
 
-The [Skills CLI](https://skills.sh/docs/cli) installs GenStack across your projects. Omit `-g` to install it only in the current repository.
-
-**Using Codex?** You can skip the terminal and paste this into a Codex chat instead. Choose just one install method.
+Or paste this into Codex.
 
 ```text
 $skill-installer https://github.com/itsgeng/GenStack/tree/main/genstack
 ```
-
-<details>
-<summary>Manual installation</summary>
 
 For a manual install, copy the [genstack folder](genstack/) into your host’s skills directory. In Codex, use `~/.agents/skills/genstack/` for personal use or `.agents/skills/genstack/` in one repository.
 
@@ -45,12 +57,22 @@ If your host needs explicit permission to create threads, include “Open a new 
 
 Download [GenStack.html](GenStack.html) and open it locally. Enter the target, select **Other LLMs** and copy the full prompt into a chat. You can also paste the [plain instructions](GenStack.md) followed by `$Genstack` and your target. The builder works offline. It generates text and sends nothing.
 
+### Live dashboard
+
+A Light agent opens and checks the dashboard as soon as the Lead connects its new thread to the project. While the Lead plans and builds, the page shows the current roadmap step, who’s working on each task and which reviews have passed. Select a task for details or press `/` to search.
+
+![Audio Trimmer demo showing the roadmap, worker and reviewer pairs, and live audit status](docs/dashboard.png)
+
+[Download the animated demo](examples/dashboard.html) and open the HTML file locally. It replays a simulated Audio Trimmer project.
+
+For a real run, reopen `.genstack/dashboard.html` at any time. The [local dashboard](genstack/references/dashboard.md) updates from saved checkpoints without a server or extra model calls. Keep the `.genstack` folder private. Hosts without a live display show status snapshots at handoffs.
+
 ## How it works
 
 The example shows three parallel tasks. The Lead adds a fresh worker and a dedicated Soft reviewer for each task. Only the affected pair repeats a failed check.
 
 <p align="center">
-  <img src="docs/workflow.svg" width="720" alt="A new Max Lead thread sends tasks to parallel High workers, each paired with a Light Soft auditor. Unclear checks escalate to a High Hard auditor and then the Lead. The Lead builds, an independent pair tests the result and the user approves or requests revisions.">
+  <img src="docs/workflow.svg" width="720" alt="A new Max Lead thread starts the live dashboard with a Light agent and sends tasks to parallel High, Extra High or Max workers, each paired with a Light Soft auditor. Unclear checks escalate to a Hard auditor and then the Lead. The Lead builds, an independent pair tests the result and the user approves or requests revisions.">
 </p>
 
 [Editable Mermaid diagram](docs/workflow.md) · [Replay a sample project](examples/walkthrough.md)
@@ -60,13 +82,13 @@ The example shows three parallel tasks. The Lead adds a fresh worker and a dedic
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/genstack-dark.svg">
-  <img src="docs/genstack.svg" width="760" alt="The Lead assigns worker and reviewer pairs. Unclear reviews escalate. The Lead builds accepted parts, a new pair verifies the build, and the user approves or requests revisions.">
+  <img src="docs/genstack.svg" width="760" alt="The Lead starts the dashboard and assigns worker and reviewer pairs. Unclear reviews escalate. The Lead builds accepted parts, a new pair verifies the build, and the user approves or requests revisions.">
 </picture>
 
 </details>
 
 - **Plan.** The Lead researches the target and defines checks for the complete workflow and each subsystem. It schedules check-ins around expected finish times.
-- **Work in pairs.** Every new task gets a fresh High worker and Light reviewer. A failed check goes back for repair. Uncertainty goes to a fresh High reviewer, then to the Max Lead. The Lead can replace a stuck pair with a short handoff.
+- **Work in pairs.** Every new task gets a fresh worker and a Light reviewer. The Lead chooses High for well-defined work, Extra High for complex dependencies and Max for the hardest decisions. A failed check goes back for repair. Uncertainty goes to a fresh Hard reviewer at the appropriate level, then to the Max Lead. The Lead can replace a stuck pair with a short handoff.
 - **Build.** The Lead connects the pieces, resolves gaps and runs the result. A fresh pair checks the exact build. Changes trigger another build and another check.
 - **Decide.** Review the result, evidence, limitations and alternatives considered. Request changes to restart the loop in the same project. Only your explicit approval closes it.
 

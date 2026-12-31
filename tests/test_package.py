@@ -55,6 +55,14 @@ class Package(unittest.TestCase):
             self.assertTrue(diagram.find("{*}desc").text)
             self.assertEqual(list(diagram.iter("{http://www.w3.org/2000/svg}script")), [])
 
+    def test_live_dashboard_in_workflow_diagrams(self):
+        for name in ("workflow.svg", "genstack.svg", "genstack-dark.svg"):
+            diagram = ET.parse(ROOT / "docs" / name)
+            labels = {t.text for t in diagram.findall(".//{*}text")}
+            self.assertTrue({"Live dashboard", "Light agent"} <= labels, name)
+        mermaid = (ROOT / "docs/workflow.md").read_text(encoding="utf-8")
+        self.assertIn('L -.-> M["Live dashboard<br/>Light agent"]', mermaid)
+
     def test_readme_swarm_has_its_own_row_and_three_review_pairs(self):
         self.assertIn('src="docs/workflow.svg"', (ROOT / "README.md").read_text(encoding="utf-8"))
         diagram = ET.parse(ROOT / "docs/workflow.svg").getroot()
@@ -63,8 +71,8 @@ class Package(unittest.TestCase):
         labels = {t.text: (int(t.get("x")), int(t.get("y"))) for t in diagram.findall(".//{*}text")}
         mermaid = (ROOT / "docs/workflow.md").read_text(encoding="utf-8")
         self.assertIn('swarm["Agent swarm"]', mermaid)
-        for i in (1, 2, 3):
-            worker, soft = f"Worker {i} · High", f"Soft audit {i} · Light"
+        for i, effort in enumerate(("High", "Extra High", "Max"), 1):
+            worker, soft = f"Worker {i} · {effort}", f"Soft audit {i} · Light"
             self.assertIn(f'swarm --> W{i}["{worker}"]', mermaid)
             self.assertIn(f'W{i} --> S{i}["{soft}"]', mermaid)
             self.assertEqual(labels[worker][0], labels[soft][0])

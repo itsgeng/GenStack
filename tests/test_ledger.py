@@ -160,6 +160,59 @@ class Ledger(LedgerFixture):
     def task(self, task="A"):
         return self.state["tasks"][task]
 
+    def test_dashboard_starts_on_bind_and_follows_revision_cycles(self):
+        folder = self.file.parent
+        self.assertEqual(self.state["phase"], "planning")
+        self.assertEqual(self.state["dashboard"], dict(status="pending", agent=None, effort="low"))
+        self.assertTrue((folder / "dashboard.html").is_file())
+        self.assertIn(b'"phase":"planning"', (folder / "dashboard-data.js").read_bytes())
+        start = dict(op="dashboard", status="starting", agent="viewer")
+        self.change(dict(start, status="offered"), fail=True)
+        self.change(dict(start, status="declined"), fail=True)
+        self.change(dict(start, effort="max"), fail=True)
+        self.change(start)
+        self.change(dict(start, status="ready"))
+        self.change(PLAN)
+        self.change(dict(assign(), worker="viewer"), fail=True)
+        self.change(assign())
+        self.assertEqual(self.state["dashboard"]["effort"], "low")
+        self.assertIn("Agent", (folder / "dashboard.html").read_text(encoding="utf-8"))
+        data = folder / "dashboard-data.js"
+        sample = data.read_bytes()
+        self.assertIn(b'"worker":"A-W"', sample)
+        self.assertNotIn(b'fixture-lead', sample)
+        self.change(submit())
+        self.assertNotEqual(sample, data.read_bytes())
+        self.change(review(), build(), assign("I", integrate=True), submit("I"),
+                    review("I", checks=CHECKS))
+        self.assertIn(b'"phase":"awaiting_approval"', data.read_bytes())
+        self.change(sign("reject"))
+        self.assertIn(b'"cycle":2', data.read_bytes())
+        self.assertIn(b'"tasks":[]', data.read_bytes())
+        self.assertEqual(self.state["dashboard"]["agent"], "viewer")
+
+    def test_worker_levels_and_milestones(self):
+        for bad in ([], ["   "], "string"):
+            self.change(dict(PLAN, milestones=bad), fail=True)
+        self.change(dict(PLAN, milestones=["Code", "Verify"]))
+        for bad in (-1, 2, True):
+            self.change(dict(op="milestone", step=bad), fail=True)
+        self.change(dict(op="milestone", step=1))
+        self.assertEqual(self.state["step"], 1)
+        for bad in ("low", "medium", "extra-high", "ultra", ""):
+            self.change(dict(assign(), effort=bad), fail=True)
+        self.change(assign(), dict(assign("B"), effort="xhigh"), dict(assign("C"), effort="max"))
+        self.assertEqual([self.task(k)["effort"] for k in "ABC"], ["high", "xhigh", "max"])
+        self.change(submit())
+        self.change(review(verdict="UNDECIDED", hard="H", hard_effort="low", eta_s=30), fail=True)
+        self.change(review(verdict="UNDECIDED", hard="H", hard_effort="max", eta_s=30))
+        self.assertEqual(self.task()["hard_effort"], "max")
+        self.change(review(by="H", verdict="UNDECIDED"))
+        self.change(dict(op="replace", id="A", attempt=1, worker="fresh", soft="check",
+                         effort="xhigh", reason="different approach", eta_s=12))
+        self.assertEqual(self.task()["effort"], "xhigh")
+        self.assertNotIn("hard_effort", self.task())
+
     def test_only_bound_thread_can_apply(self):
         for actor in (None, LAUNCHER, "another-thread"):
             self.change(PLAN, actor=actor, fail=True)

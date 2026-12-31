@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 1200 1200" role="img" aria-labelledby="gs-title gs-detail">
   <title id="gs-title">GenStack</title>
-  <desc id="gs-detail">The Max Lead plans in a new thread and dispatches a swarm of task pairs. Each new task gets a High worker and Light Soft auditor. Uncertain audits go to a fresh High Hard auditor, then to the Lead to continue or replace the pair. Failed work returns for repair. Once all parts pass, the Lead assembles and builds the whole deliverable. A fresh pair tests it end to end. Only the user can approve. Revisions restart the loop.</desc>
+  <desc id="gs-detail">The Max Lead starts the live dashboard with a Light agent, plans in a new thread and dispatches a swarm of task pairs. Each new task gets a High, Extra High or Max worker and Light Soft auditor. Uncertain audits go to a fresh Hard auditor, then to the Lead to continue or replace the pair. Failed work returns for repair. Once all parts pass, the Lead assembles and builds the whole deliverable. A fresh pair tests it end to end. Only the user can approve. Revisions restart the loop.</desc>
   <defs>
     <style>
       text { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 28px; fill: #000; letter-spacing: -.6px }
@@ -22,6 +22,7 @@
   <text class="gs-code gs-end" x="1144" y="76">$Genstack [Target Baseline]</text>
   <g transform="translate(0 -27)">
   <g class="gs-line">
+    <path d="M805 243 H870" class="gs-tip" stroke-dasharray="7 7"/>
     <path d="M600 291 V365" class="gs-tip"/>
     <path d="M600 328 H258 Q240 328 240 346 V365" class="gs-tip"/>
     <path d="M600 328 H942 Q960 328 960 346 V365" class="gs-tip"/>
@@ -38,6 +39,9 @@
     <path d="M525 1049 H675" class="gs-tip"/>
   </g>
   <g class="gs-center">
+    <rect x="870" y="197" width="240" height="92" rx="24" class="gs-box"/>
+    <text x="990" y="238">Live dashboard</text>
+    <text x="990" y="269" class="gs-label">Light agent</text>
     <rect x="395" y="187" width="410" height="112" rx="56" fill="#000"/>
     <text x="600" y="237" class="gs-big gs-inverse">Lead Agent · Max</text>
     <text x="600" y="272" class="gs-label gs-inverse">Research, plan and set checks</text>
@@ -55,8 +59,8 @@
     <text x="836" y="484">Soft audit</text>
     <g class="gs-end">
       <text x="364" y="411" class="gs-label">High</text>
-      <text x="724" y="411" class="gs-label">High</text>
-      <text x="1084" y="411" class="gs-label">High</text>
+      <text x="724" y="411" class="gs-label">Extra High</text>
+      <text x="1084" y="411" class="gs-label">Max</text>
       <text x="364" y="483" class="gs-label">Light</text>
       <text x="724" y="483" class="gs-label">Light</text>
       <text x="1084" y="483" class="gs-label">Light</text>
@@ -74,7 +78,7 @@
     <text x="345" y="701" class="gs-big gs-inverse">Lead builds</text>
     <text x="345" y="734" class="gs-label gs-inverse">Assemble the full result</text>
     <rect x="675" y="656" width="360" height="104" rx="24" class="gs-box"/>
-    <text x="855" y="701" class="gs-big">Hard audit · High</text>
+    <text x="855" y="701" class="gs-big">Hard audit</text>
     <text x="855" y="734" class="gs-label">A fresh reviewer</text>
     <rect x="675" y="837" width="360" height="90" rx="24" class="gs-box"/>
     <text x="855" y="876" class="gs-big">Lead decides</text>

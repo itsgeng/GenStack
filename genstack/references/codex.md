@@ -11,7 +11,7 @@ Use this mapping when these capabilities are exposed. Prefer the live tool descr
    GenStack Lead handoff
    You are the new Lead in this separate thread. Read <absolute SKILL.md> and references/codex.md.
    Project <absolute folder> in <host project>. Launcher <thread ID>. Scope <permissions and limits>.
-   Verify this thread and the reserved checkpoint. Bind once. Never launch another Lead.
+   Verify this thread and the reserved checkpoint. Bind once. Start the live dashboard immediately. Never launch another Lead.
    The exact target follows.
    <target>
    ```
@@ -25,9 +25,13 @@ Use this mapping when these capabilities are exposed. Prefer the live tool descr
 - A bound project always routes to its recorded `thread_id`. In another chat, link to the existing Lead. In that Lead, restore state and continue. Never `init` or `bind` again on a wake, retry or rejection. Leave approved projects closed.
 - With Python use the bundled CLI for every change. Do not write a second checkpoint script. For a local deliverable include the project-relative `file` and its `sha256` in the build event. At handoff require `phase=awaiting_approval`, matching `revision` and `build.revision`, checks for each goal and no wake. Read back every feedback update. If a legacy checkpoint fails validation preserve it and reconcile the original evidence first.
 
+## Immediately after binding
+
+Start [the dashboard](dashboard.md) before the first worker assignment. Spawn one `low` setup agent with fresh context alongside planning. Open the page once and link it in the Lead thread. On a resume, check existing status and reuse the view.
+
 ## Delegation and wake-ups
 
-1. Check available agent slots and effort levels. With `spawn_agent` use fresh context (for example `fork_turns="none"`), unique task IDs, and `reasoning_effort` set to `high` for a worker or Hard reviewer and `low` for Light. Keep the host's default model unless the project specifies one. Record any mismatch.
+1. Check live capacity and supported efforts. The full installer requests 100 concurrent subagents across the session. This is a ceiling. Use only useful pairs, reserve slots for audits and queue overflow. Do not edit host settings during a run. With `spawn_agent` use `fork_turns="none"` and unique task IDs. Map the skill's rubric to `reasoning_effort="high"`, `"xhigh"` or `"max"` for workers and Hard reviewers, including integration. Use `"low"` for Soft reviewers and the dashboard agent. Keep the default model unless requested. Record actual efforts and report any fallback.
 2. Give each role a narrow brief. Tell reviewers to inspect the current artifact without editing it. Specify the evidence and ETA needed. Use follow-up on the same worker only for that task's repair. Remove the old writer's access to the assignment before replacing a pair.
 3. Reconcile active agents and completions against the checkpoint. While runnable work exists, dispatch it. Otherwise use `wait_agent` with a timeout to the earliest useful ETA, clamped to host limits. On every return, read new results, dispatch, update the checkpoint and re-arm if still active. A wait ends with the live session.
 4. If the run needs a wake beyond the turn and the host permits it, schedule a single verified, project-specific Lead heartbeat. Record its ID, stop condition and next due time. Reuse or replace only that wake. On resume, confirm the project and cycle are active before dispatch. Cancel it on approval wait, pause, cancellation, terminal blockage or completion. Announce scheduling failure and use an in-session timeout if possible.

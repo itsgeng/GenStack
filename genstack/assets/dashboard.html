@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' 'self' file:; base-uri 'none'; form-action 'none'">
+<title>GenStack · Project dashboard</title>
+<style>
+:root{font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;color:#f5f5f5;background:#0e0e0f;--line:#2b2b2d;--muted:#a2a2aa;--dim:#83838c;--green:#6adcb0;--orange:#ff9954;--wire:#424247}
+*{box-sizing:border-box}
+body,h1,h2,p{margin:0}body{min-width:290px}
+button,input{color:inherit;font:inherit}button{background:none;border:none;cursor:pointer;padding:0;text-align:inherit;transition:background .18s,border-color .18s,color .18s}
+button:hover{color:white}button:focus-visible,input:focus-visible{outline:2px solid #ffb17c;outline-offset:4px}button:disabled{opacity:.35;cursor:default}
+svg{vertical-align:middle;flex-shrink:0}
+[hidden]{display:none!important}
+.flex{display:flex;align-items:center;gap:10px}.split{justify-content:space-between}.quiet{color:var(--muted)}.truncate{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.wrap{width:min(1176px,92%);margin:auto}
+header{background:#101011;border-bottom:1px solid #28282a}
+header .wrap{min-height:68px}
+.brand{font-size:17px;font-weight:640;letter-spacing:-.55px;gap:9px}
+#project{font-size:17px;font-weight:500;letter-spacing:-.35px}.slash{color:#525257;font-size:20px;margin:0 4px}
+.title{min-width:0}.tools{flex:none;gap:8px}
+.icon{height:32px;min-width:32px;display:inline-grid;place-items:center;border-radius:7px;color:#bcbcc2}
+.icon:hover,.link:hover{background:#242427}
+#find{gap:10px;padding:5px 7px 5px 10px;background:#19191b;border:1px solid var(--line);border-radius:8px;color:var(--muted);font-size:13px}
+#find:hover{border-color:#49494d}
+kbd{padding:0 5px;line-height:17px;border:1px solid #38383b;font-size:12px;line-height:17px;border-radius:4px;margin-left:28px}
+.sync{font-size:12px;gap:8px;color:#b5b5bc;margin:0 12px}
+.dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
+.sync i{color:var(--green);box-shadow:0 0 8px #54ffb152}
+.sync[data-state="demo"] i{color:var(--orange);box-shadow:none}.sync[data-state="error"] i{color:#ff947c}
+#plan{padding:22px 0 25px}
+#plan h2,.section{font-weight:560;font-size:14px;letter-spacing:-.15px}
+.link{font-size:12px;gap:6px;color:#aaaab2;padding:4px 7px;border-radius:6px}
+#steps{display:flex;margin-top:15px;align-items:center;gap:0;width:100%;color:#98989f;font-size:13px}
+.step{gap:8px;min-width:0;flex-shrink:1}
+.number{font-size:11px;width:21px;height:21px;flex:none;border:1px solid #3b3b40;display:grid;place-items:center;border-radius:50%;font-variant-numeric:tabular-nums}
+.step.past{color:#d5d5da}.past .number{background:#173129;color:var(--green);border-color:#275443}
+.step.now{color:#ffae75;font-weight:550}
+.now .number{background:#342319;border-color:#ac612e;color:#ffac71;box-shadow:0 0 0 4px #ff95400c}
+.road{flex:1;min-width:16px;height:1px;background:#303034;margin:0 15px}
+.road.done{background:#356151}
+#field{border-block:1px solid #262629;background-color:#111113;background-image:radial-gradient(#ffffff0c .85px,transparent 1px);background-size:17px 17px;background-position:center top}
+#field>.wrap{padding:34px 0 24px}
+.summary{display:grid;grid-template-columns:1fr min(285px,33%) 1fr;align-items:center}
+.figure{font-size:29px;font-weight:560;letter-spacing:-1px;line-height:1.2;font-variant-numeric:tabular-nums}
+.metric{display:flex;flex-direction:column;align-items:flex-start;font-size:12px;gap:6px;color:var(--muted)}
+.metric .figure{color:#efeff2}
+.metric .total{color:#8f8f98;font-weight:440;font-size:20px}
+#stats{justify-content:flex-end;gap:clamp(24px,4.4vw,58px)}
+#finished .figure{color:var(--orange)}
+#meter{display:flex;width:100px;gap:3px}
+#meter i{height:5px;flex:1;background:#333336;border-radius:1px}
+#meter .filled{background:var(--orange)}
+#finished{gap:24px}
+#lead,.job,.review{background:#202022;border:1px solid #333335;box-shadow:0 4px 8px #0002;border-radius:13px;min-width:0}
+#lead{padding:17px 18px;gap:13px;justify-self:stretch;background:linear-gradient(115deg,#282625,#212123 73%);border-color:#423934;position:relative}
+#lead strong{letter-spacing:-.35px;font-size:16px;font-weight:610}
+#lead:hover,.task:hover .job,.task:hover .review,.item:hover{border-color:#565659;background-color:#28282b}
+.level{color:var(--muted);font-weight:400;font-size:12px}
+#action{font-size:12px;color:#b6b6bd;margin-top:4px}
+.glyph{display:inline-grid;place-items:center;width:35px;height:35px;border-radius:9px;flex:none;background:color-mix(in srgb,var(--tint) 9%,#212123);color:var(--tint)}
+.glyph svg{width:56%;height:56%}
+.glyph .pet{width:83%;height:83%}.pet .look{animation:blink 7s ease-in-out infinite;transform-origin:center;animation-delay:var(--delay)}
+@keyframes blink{0%,53%,56%,100%{transform:scaleY(1)}54%,55%{transform:scaleY(.08)}}
+.glyph.chief{width:44px;height:44px;border-radius:14px}
+.glyph.small{width:28px;height:28px;border-radius:9px}
+#branches{height:54px;width:100%;display:block;overflow:visible}
+.wire{fill:none;stroke:var(--wire);stroke-width:1.15;vector-effect:non-scaling-stroke}
+.signal{offset-rotate:0deg;animation:flow 3.7s infinite linear;animation-delay:var(--delay);filter:drop-shadow(0 0 4px currentColor)}
+@keyframes flow{0%{offset-distance:0%;opacity:0}9%,88%{opacity:1}100%{offset-distance:100%;opacity:0}}
+#lanes{display:grid;gap:16px;justify-content:center;grid-template-columns:repeat(var(--n),minmax(0,1fr))}
+.task{display:flex;flex-direction:column;min-width:0;text-align:left;position:relative}
+.job,.review{padding:16px;display:block;width:100%}
+.job{padding-bottom:13px}
+.job-title{font-size:15px;font-weight:590;letter-spacing:-.3px}
+.job-title svg{color:#84848c}
+.person{margin:16px 0 13px;gap:11px}
+.person .name,.review .name{display:block;font-size:14px;font-weight:550;letter-spacing:-.15px}
+.person .level,.review .level{display:block;margin-top:1px}
+.status{font-size:12px;color:#acacb3;gap:7px;white-space:nowrap}
+.job .status{border-top:1px solid #333335;padding-top:11px}
+.status[data-tone=work]{color:#9bcaff}.status[data-tone=ok]{color:var(--green)}
+.status[data-tone=audit]{color:#ffbd82}.status[data-tone=warn]{color:#ff958a}
+.connector{position:relative;margin:auto;height:24px;width:1px;background:var(--wire)}
+.connector.on:after{content:"";position:absolute;border-radius:50%;height:5px;width:5px;background:var(--tint);box-shadow:0 0 7px var(--tint);left:-2px;animation:fall 2.5s infinite}
+@keyframes fall{0%{top:0;opacity:0}20%,75%{opacity:1}100%{top:100%;opacity:0}}
+.review{background:#1a1a1c;padding-block:14px;gap:8px;display:flex;justify-content:space-between;align-items:center}
+.review .name{font-size:13px}
+.review .level{font-size:12px}
+.review .status{font-size:12px}
+.review .flex,.review .label{min-width:0}
+.bars{display:flex;gap:2px;align-items:center;height:12px}
+.bars i{background:currentColor;width:2px;border-radius:2px;height:100%;animation:bars .95s infinite ease-in-out alternate}
+.bars i:nth-child(2){animation-delay:-.58s}.bars i:nth-child(3){animation-delay:-.26s}
+@keyframes bars{0%,25%{transform:scaleY(.3)}70%,100%{transform:scaleY(1)}}
+#empty{color:#b5b5bc;margin:64px auto;text-align:center}
+#controls{margin-top:21px;min-height:32px}
+#paging{font-size:12px;color:var(--muted)}
+#controls .link{color:#cfcfd5;font-size:13px}
+footer{font-size:12px;color:var(--dim);padding:17px 0 24px}
+footer .flex{gap:7px}
+dialog{padding:0;color:#f4f4f5;background:#19191b;border:1px solid #37373b;width:min(510px,92vw);max-height:83vh;border-radius:17px;box-shadow:0 24px 100px #0009}
+dialog::backdrop{background:#050506b0;backdrop-filter:blur(4px)}
+#sheet{padding:18px 20px 22px}
+#sheet h2{font-size:18px;font-weight:600;letter-spacing:-.4px;overflow-wrap:anywhere}
+#sheet p{line-height:1.55;overflow-wrap:anywhere;color:#c1c1c8;margin:12px 0}
+#sheet h3{color:var(--muted);font-size:12px;font-weight:500;margin:18px 0 7px}
+.item{width:100%;font-size:13px;border:1px solid transparent;border-top-color:#303034;padding:12px 5px;gap:14px;overflow-wrap:anywhere}
+.item .label{min-width:0}.item small{color:#b4b4bc;font-size:12px;display:block;margin-top:3px;overflow-wrap:anywhere}
+.item .tag{font-size:12px;flex:none;color:var(--green)}
+#search{background:#111113;border:1px solid #424246;border-radius:9px;font-size:14px;padding:11px;margin:10px 0 6px;width:100%}
+#records{max-height:55vh;overflow:auto;scrollbar-color:#414146 transparent}
+#records:empty:after{content:"No matching tasks";display:block;color:var(--muted);padding:20px 0}
+.still *,.still *:after{animation-play-state:paused!important}
+@media(prefers-reduced-motion:reduce){*,:after{animation:none!important;transition:none!important}.signal,.connector.on:after{display:none}}
+@media(max-width:1080px){.wrap{width:94%}.job,.review{padding:13px}#finished{gap:14px}#meter{width:70px}#lead{padding:15px 14px}.review{gap:6px}#lanes{gap:12px}}
+@media(max-width:850px){.summary{grid-template-columns:1fr 240px 1fr}#meter,kbd,.searchword{display:none}#find{padding:7px}.figure{font-size:24px}#stats{gap:18px}.metric{gap:4px}.tools{gap:4px}.road{margin:0 9px}.sync{margin-inline:5px}}
+@media(max-width:650px){.wrap{width:92%}.brand{font-size:0;gap:0}.slash{margin:0}#project{font-size:15px}.sync{font-size:11px}.title{gap:7px}#full{display:none}header .wrap{min-height:58px}#plan{padding:13px 0 17px}#steps{margin-top:10px}.step:not(.now) .stepname{display:none}.road{margin:0 6px;min-width:3px}.step{gap:4px}.number{height:19px;width:19px}#field>.wrap{padding:20px 0 14px}.summary{grid-template-columns:1fr 1fr;gap:16px 0}#lead{grid-row:2;grid-column:1/-1;width:min(100%,270px);justify-self:center;padding:12px 15px}#stats{gap:24px}#finished{gap:12px}#meter{display:flex;width:56px}.metric{font-size:11px}#branches{height:32px}#controls{margin-top:14px}.person{margin:11px 0}.job-title{font-size:14px}.review{align-items:flex-start;flex-direction:column;gap:10px}.review .status{border-top:1px solid #303033;padding-top:9px;width:100%}.review .flex{max-width:100%}.connector{height:16px}.review,.job{padding:12px}#lanes{gap:9px}footer{flex-wrap:wrap;gap:6px!important}#controls .link{font-size:12px}.tools{gap:1px}.link{padding-inline:4px}.item{flex-wrap:wrap}#paging{gap:0}.status{font-size:11px}}
+@media(max-width:370px){.sync i,#meter{display:none}#stats{gap:12px}.task{max-width:300px;width:100%;margin:auto}.review{flex-direction:row;align-items:center}.review .status{width:auto;padding-top:0;border:0}.job-title{font-size:15px}}
+</style>
+</head>
+<body>
+<header><div class="wrap flex split">
+  <div class="title flex"><span class="brand flex"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2 7 12 2l10 5-10 5z" fill="currentColor"/><path d="m2 12 10 5 10-5M2 17l10 5 10-5" stroke="currentColor" stroke-linejoin="round" stroke-width="2"/></svg>GenStack</span><span class="slash">/</span><h1 class="truncate" id="project">Project dashboard</h1></div>
+  <div class="tools flex">
+    <button id="find" class="flex" aria-label="Search tasks and agents" title="Search tasks and agents (/)"><span data-icon="search"></span><span class="searchword">Search</span><kbd>/</kbd></button>
+    <span id="sync" class="sync flex" role="status"><i class="dot"></i><span>Connecting</span></span>
+    <button id="motion" class="icon" title="Pause animation" aria-label="Pause animation"></button>
+    <button id="full" class="icon" title="Full screen" aria-label="Full screen" data-icon="full"></button>
+  </div>
+</div></header>
+<main>
+  <section id="plan" class="wrap">
+    <div class="flex split"><h2 class="flex">Roadmap</h2><button id="cycle" class="link flex"></button></div>
+    <button id="steps" aria-label="View full roadmap"></button>
+  </section>
+  <section id="field" aria-label="Agent map"><div class="wrap">
+    <div class="summary">
+      <button id="finished" class="flex" aria-label="View passed tasks"><span class="metric"><span id="score" class="figure">—</span>Tasks passed</span><span id="meter" aria-hidden="true"></span></button>
+      <button id="lead" class="flex" aria-label="Lead and dashboard agents"><span id="leadIcon"></span><span class="truncate"><span class="flex"><strong>Lead Agent</strong><span class="level">Max</span></span><span id="action" class="truncate" style="display:block">Reading checkpoint</span></span></button>
+      <div id="stats" class="flex">
+        <button id="agents" class="metric" aria-label="View all assigned agents"><span class="figure">—</span>Assigned agents</button>
+        <button id="reviews" class="metric" aria-label="View audits in progress"><span class="figure">—</span>In review</button>
+      </div>
+    </div>
+    <svg id="branches" aria-hidden="true"></svg>
+    <div id="lanes"></div>
+    <div id="empty" hidden></div>
+    <div id="controls" class="flex split">
+      <button id="all" class="link flex"><span data-icon="list"></span>All tasks<span id="total"></span><span data-icon="next"></span></button>
+      <div id="paging" class="flex"><button class="icon" id="prev" aria-label="Previous tasks" data-icon="prev"></button><span id="page"></span><button class="icon" id="next" aria-label="Next tasks" data-icon="next"></button></div>
+      <button id="passed" class="link flex"><span data-icon="check"></span>Passed<span id="passCount"></span><span data-icon="next"></span></button>
+    </div>
+  </div></section>
+</main>
+<footer class="wrap flex split"><button id="observer" class="link flex"></button><span id="stamp"></span></footer>
+<dialog id="modal"><div id="sheet"><div class="flex split"><h2 id="heading"></h2><button class="icon" id="close" data-icon="close" aria-label="Close"></button></div><input type="search" placeholder="Search tasks or agents" aria-label="Search tasks or agents" id="search" autocomplete="off" hidden><div id="records"></div></div></dialog>
+<script id="demo" type="application/json">null</script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const demo = JSON.parse($('demo').textContent);
+const symbols={
+ search:'M16 16l5 5M18 10.5A7.5 7.5 0 1 1 3 10.5a7.5 7.5 0 1 1 15 0',
+ pause:'M8 5v14M16 5v14',play:'M6 4l13 8-13 8z',full:'M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5',
+ arrow:'M6 18 18 6M7 6h11v11',prev:'m15 5-7 7 7 7',next:'m9 5 7 7-7 7',check:'m5 12 5 5L20 7',
+ list:'M9 6h12M9 12h12M9 18h12M3 6h1M3 12h1M3 18h1',close:'M5 5l14 14M5 19 19 5',
+ monitor:'M3 4h18v13H3zM8 21h8M12 17v4M6 11h3l2-3 2 6 2-3h3'
+};
+const icon=(key,size=16)=>`<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="${key==='pause'?3:1.8}" stroke-linejoin="round" stroke-linecap="round"><path d="${symbols[key]}"/></svg>`;
+for(const el of document.querySelectorAll('[data-icon]'))el.innerHTML=icon(el.dataset.icon);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const colors=['#54a6ff','#43dab0','#b189ff','#ffbc50','#ff8091','#5cd1e9','#cde66a','#e291df'];
+const rolesIcons={
+ soft:'M21 12a9 9 0 1 1-9-9 9 9 0 0 1 9 9Zm-13 0 2.6 2.6 5.4-5.4',
+ hard:'M12 2.5 20 6v5q0 7-8 10.5Q4 18 4 11V6ZM9 12l2 2 4-4',
+ dashboard:symbols.monitor
+};
+// Each row is the left half of an original pixel portrait, reflected at the center.
+const pets=[
+ ['.aa.....','.aaa....','.aawa...','.aawaaaa','.aaaaaaa','..aaaaaa','.aaaaaaa','.waaeaaa','..wweaaa','..wwwwaa','...wwwwk','....wwww','.....www'],
+ ['........','...aaa..','..awwaa.','..awwaaa','..aaaaaa','.aaaaaaa','aaaaaaaa','aaaaeaaa','.aaaeaaa','..paaaaa','...awwww','....awwk','.....aaa'],
+ ['........','..aaaa..','.aawwaa.','.awwewwa','.awwewwa','.aawwaaa','aaaaaaaa','aapaaaaa','.aaaaaak','.aawwwww','..wwwwww','...aaaaa','........'],
+ ['........','.aa.....','.aaa....','.apaaaaa','.aaaaaaa','.aaaaaaa','aaaaaaaa','aaaaeaaa','kaaaeaaa','.akpaaaa','..aawwwk','...aaaaa','........'],
+ ['....aa..','.....aaa','....aaaa','...aaaaa','..aaaaaa','..aaaaaa','.aaaaeaa','.aaaaeaa','..paaooo','..aaoooo','...aaaaa','....aaaa','........'],
+ ['..aa....','.aaaa...','.awwa...','.awwa...','.awwa...','.aaaaaaa','..aaaaaa','.aaaaaaa','.aaaeaaa','.aaaeaaa','..paaawk','...awwww','....aaaa'],
+ ['........','.aa.....','.aaaaaaa','.aaaaaaa','.aawwwwa','.awwewww','.awwewww','.aawwwwa','..aaaaao','..aaaaaa','...awaww','....aaaa','........']
+];
+function pet(i){
+ const rows=pets[i<0?0:1+i%(pets.length-1)], ink={a:'currentColor',w:'#fff3d9',k:'#302131',p:'#ff928d',o:'#f4873a',e:'#181827'};
+ const blocks={};
+ rows.forEach((row,y)=>Array.from(row).forEach((c,x)=>{
+   if(ink[c])blocks[c]=(blocks[c]||'')+`M${x} ${y+1}h1v1h-1zM${15-x} ${y+1}h1v1h-1z`;
+ }));
+ return `<svg class="pet" shape-rendering="crispEdges" viewBox="0 0 16 15" aria-hidden="true" style="--delay:-${(i%7+2)*.82}s">${Object.entries(blocks).map(([c,d])=>`<path class="${c==='e'?'look':''}" fill="${ink[c]}" d="${d}"/>`).join('')}</svg>`;
+}
+function glyph(i,role='worker',cls=''){
+ const tint=role==='lead'?'#ff9954':role==='dashboard'?'#bbbcc5':colors[i%colors.length];
+ const symbol=rolesIcons[role]?`<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><path d="${rolesIcons[role]}"/></svg>`:pet(i);
+ return `<span class="glyph ${cls}" style="--tint:${tint}">${symbol}</span>`;
+}
+$('leadIcon').innerHTML=glyph(-1,'lead','chief');
+const levels={low:'Light',high:'High',xhigh:'Extra High',max:'Max'};
+const activity={launching:'Opening thread',planning:'Planning',working:'Coordinating tasks',paused:'Project paused',awaiting_approval:'Awaiting approval',approved:'Approved'};
+let state,view='',selected='',page=0,offset=0,paused=matchMedia('(prefers-reduced-motion: reduce)').matches,error=false;
+const openTasks=()=>state.tasks.filter(t=>t.phase!=='passed');
+const passed=()=>state.tasks.filter(t=>t.phase==='passed');
+const auditing=t=>['soft','hard'].includes(t.phase);
+const working=()=>state.phase==='working'&&!error;
+const capacity=()=>innerWidth<=370?1:innerWidth<=810?2:innerWidth<=1070?3:4;
+const index=t=>state.tasks.indexOf(t);
+function stage(){
+ if(state.phase!=='working')return activity[state.phase]||'Updating';
+ if(state.tasks.some(t=>t.phase==='lead'))return 'Reviewing escalation';
+ if(state.built)return 'Verifying build';
+ if(state.tasks.length&&!openTasks().length)return 'Assembling build';
+ return state.tasks.length?'Coordinating tasks':'Assigning tasks';
+}
+function roadmap(){
+ const custom=state.milestones.length;
+ const steps=custom?state.milestones:['Plan','Build','Assemble','Verify','Approval'];
+ let step=custom?state.step:state.phase==='planning'?0:state.built?3:state.tasks.length&&!openTasks().length?2:1;
+ if(['awaiting_approval','approved'].includes(state.phase))step=steps.length-1;
+ return {steps,step};
+}
+function plan(){
+ const {steps,step}=roadmap(),max=innerWidth<650?5:innerWidth<900?6:8;
+ const start=Math.min(Math.max(0,step-Math.floor(max/2)),Math.max(0,steps.length-max));
+ $('cycle').innerHTML=`Cycle ${state.cycle} ${icon('next',13)}`;
+ $('steps').innerHTML=steps.slice(start,start+max).map((title,k)=>{
+   const i=start+k, past=i<step||state.phase==='approved';
+   return `${k?'<span class="road '+(i<=step?'done':'')+'"></span>':''}<span class="step flex ${past?'past':i===step?'now':''}" title="${esc(title)}" ${i===step?'aria-current="step"':''}><span class="number">${past?icon('check',13):i+1}</span><span class="stepname truncate">${esc(title)}</span></span>`;
+ }).join('');
+}
+function roles(t){
+ const stopped=state.phase==='paused', done=t.phase==='passed', escalated=!!t.hard;
+ const name=stopped?'Paused':({worker:t.attempt>1?'Revising':'Working',soft:'Submitted',hard:'Submitted',lead:'Needs Lead',passed:'Completed'})[t.phase]||'Waiting';
+ const audit=stopped&&!done?'Paused':done?'Passed':t.phase==='lead'?'To Lead':auditing(t)?'In review':t.verdict==='FAIL'?'Failed':t.attempt>1?'Recheck':'Waiting';
+ return {name:done?'Completed':name,audit,reviewer:escalated?t.hard:t.soft,kind:escalated?'Hard':'Soft',
+  color:done?'ok':stopped?'':t.phase==='lead'||audit==='Failed'?'warn':auditing(t)?'audit':''};
+}
+function status(text,tone='',active=false){
+ const mark=active&&working()?'<span class="bars"><i></i><i></i><i></i></span>':tone==='ok'?icon('check',14):'<i class="dot"></i>';
+ return `<span class="status flex" data-tone="${tone}">${mark}${esc(text)}</span>`;
+}
+function card(t){
+ const i=index(t),r=roles(t),color=colors[i%colors.length];
+ return `<button class="task" data-index="${i}" style="--tint:${color}">
+   <span class="job"><span class="job-title flex split"><span class="truncate" title="${esc(t.goal)}">${esc(t.goal)}</span>${icon('arrow',15)}</span>
+   <span class="person flex">${glyph(i)}<span class="truncate"><span class="name truncate">${esc(t.worker)}</span><span class="level">${levels[t.effort]} · Worker</span></span></span>
+   ${status(r.name,t.phase==='worker'?'work':t.phase==='passed'?'ok':t.phase==='lead'?'warn':'',t.phase==='worker')}</span>
+   <span class="connector ${working()&&auditing(t)?'on':''}"></span>
+   <span class="review"><span class="flex">${glyph(i,t.hard?'hard':'soft','small')}<span class="label"><span class="name truncate">${esc(r.reviewer)}</span><span class="level">${r.kind} audit</span></span></span>
+   ${status(r.audit,r.color,auditing(t))}</span></button>`;
+}
+function branches(){
+ const wire=$('branches'), {width:w,height:h}=wire.getBoundingClientRect(), mid=w/2;
+ wire.setAttribute('viewBox',`0 0 ${w} ${h}`);
+ const nodes=Array.from($('lanes').children), axis=h*.5;
+ wire.innerHTML=nodes.map((element,j)=>{
+   const t=state.tasks[Number(element.dataset.index)],b=element.getBoundingClientRect();
+   const x=b.left+b.width/2-wire.getBoundingClientRect().left, sign=Math.sign(x-mid);
+   const curve=Math.min(9,Math.abs(x-mid)/3);
+   const d=`M${mid} 0 V${axis-curve} Q${mid} ${axis} ${mid+sign*curve} ${axis} H${x-sign*curve} Q${x} ${axis} ${x} ${axis+curve} V${h}`;
+   const dot=working()&&t.phase!=='passed'&&t.phase!=='lead'?`<circle class="signal" r="2.7" fill="currentColor" style="color:${colors[index(t)%colors.length]};--delay:-${.7+j*.73}s;offset-path:path('${d}')"/>`:'';
+   return `<path class="wire" d="${d}"/>`+dot;
+ }).join('');
+}
+function roster(){
+ const rows=[[-1,'Lead Agent','Max',stage()]];
+ if(state.dashboard.agent)rows.push([6,state.dashboard.agent,'Light','Dashboard · '+state.dashboard.status]);
+ for(const [i,t] of state.tasks.entries()){
+   const r=roles(t);
+   rows.push([i,t.worker,levels[t.effort],r.name,t]);
+   rows.push([i+4,t.soft,'Light',t.hard?'Escalated':r.audit,t]);
+   if(t.hard)rows.push([i+5,t.hard,levels[t.hard_effort],r.audit,t]);
+ }
+ return rows;
+}
+function render(){
+ if(!state)return;
+ document.title=state.name+' · GenStack';
+ $('project').textContent=state.name;
+ plan();
+ const done=passed().length,total=state.tasks.length,open=openTasks();
+ $('action').textContent=stage();
+ $('score').innerHTML=`${done}<span class="total"> / ${total}</span>`;
+ $('meter').innerHTML=Array.from({length:Math.min(total,20)},(_,i)=>`<i class="${i<Math.round(done/total*Math.min(total,20))?'filled':''}"></i>`).join('');
+ $('agents').firstElementChild.textContent=roster().length;
+ $('reviews').firstElementChild.textContent=state.tasks.filter(auditing).length;
+ $('passCount').textContent=done;$('total').textContent=total;
+ const tasks=open.length?open:state.tasks;
+ const max=capacity(),pages=Math.ceil(tasks.length/max);
+ page=Math.min(Math.max(0,pages-1),page);
+ const items=tasks.slice(page*max,(page+1)*max);
+ $('lanes').style.setProperty('--n',Math.max(1,items.length));
+ $('lanes').style.maxWidth=items.length>=max?'none':(items.length*305)+'px';
+ $('lanes').style.margin='auto';
+ $('lanes').innerHTML=items.map(card).join('');
+ $('empty').hidden=!!total;$('empty').textContent=state.phase==='paused'?'Project paused':'Waiting for the first task assignment';
+ $('paging').hidden=pages<=1;$('page').textContent=`${page+1} / ${pages}`;
+ $('prev').disabled=!page;$('next').disabled=page+1>=pages;
+ $('observer').innerHTML=icon('monitor')+(state.dashboard.agent?' Dashboard · '+esc(state.dashboard.agent)+' · Light'+(state.dashboard.status!=='ready'?' · '+esc(state.dashboard.status):''):' Dashboard · Awaiting setup agent');
+ branches();
+ if($('modal').open)details();
+}
+function row(i,name,sub,tag,task,role='worker'){
+ const type=task?'button':'div';
+ return `<${type} class="item flex split" ${task?'data-index="'+index(task)+'"':''}><span class="flex">${glyph(task?index(task):i,role,'small')}<span class="label">${esc(name)}<small>${esc(sub)}</small></span></span><span class="tag">${esc(tag)}</span></${type}>`;
+}
+function details(){
+ const el=$('records'), q=$('search').value.toLocaleLowerCase().trim();
+ const pos=el.scrollTop;
+ let title='',html='';
+ if(view==='task'){
+   const t=state.tasks.find(t=>t.id===selected);
+   if(!t){view='all';return details()}
+   const i=index(t),r=roles(t);
+   title=t.goal;
+   html=`<p>${t.integration?'Integration':'Task'} ${esc(t.id)} · Attempt ${t.attempt}${!demo&&t.eta?' · Due '+esc(new Date(t.eta).toLocaleTimeString()):''}</p>`+
+   row(i,t.worker,'Worker · '+levels[t.effort],r.name)+row(i,t.soft,'Soft audit · Light',t.hard?'Escalated':r.audit,undefined,'soft');
+   if(t.hard)html+=row(i,t.hard,'Hard audit · '+levels[t.hard_effort],r.audit,undefined,'hard');
+   if(t.verdict)html+=`<p>Latest verdict · ${t.reviewed_by==='hard'?'Hard':'Soft'} · ${esc(t.verdict)}</p>`;
+   html+='<button class="link flex" data-all="true">All tasks '+icon('next',13)+'</button>';
+ }else if(view==='plan'){
+   title='Roadmap · Cycle '+state.cycle;
+   const {step,steps}=roadmap();
+   html='<p>'+esc(state.roadmap||stage())+'</p>'+steps.map((s,i)=>`<div class="item flex split"><span>${i+1}. ${esc(s)}</span><span class="tag">${i<step||state.phase==='approved'?'Done':i===step?'Current':'Upcoming'}</span></div>`).join('');
+ }else if(view==='agents'){
+   title='Assigned agents';
+   html=roster().filter(([,name,effort,status,t])=>[name,effort,status,t?.goal].join(' ').toLocaleLowerCase().includes(q))
+   .map(([i,name,level,status,t])=>{
+     const role=!t?'':name===t.worker?'Worker':name===t.soft?'Soft audit':'Hard audit';
+     return row(i,name,[role,level,t?.goal].filter(Boolean).join(' · '),status,t,!t?(i<0?'lead':'dashboard'):name===t.worker?'worker':name===t.soft?'soft':'hard');
+   }).join('')||'<p>No matching agents</p>';
+ }else{
+   title={all:'All tasks',passed:'Passed tasks',reviews:'In review'}[view];
+   html=state.tasks.filter(t=>(view==='all'||(view==='passed'?t.phase==='passed':auditing(t)))&&
+   [t.id,t.goal,t.worker,t.soft,t.hard,t.phase,levels[t.effort]].join(' ').toLocaleLowerCase().includes(q)).map(t=>{
+     const r=roles(t);
+     return row(index(t),t.goal,t.worker+' · '+r.kind+' audit by '+r.reviewer,t.phase==='worker'?r.name:r.audit,t);
+   }).join('');
+   if(!html&&!q)html='<p>'+({passed:'No passed tasks yet',reviews:'No audits in progress',all:'No tasks assigned yet'})[view]+'</p>';
+ }
+ $('heading').textContent=title;
+ $('search').hidden=['task','plan'].includes(view);
+ el.innerHTML=html;el.scrollTop=pos;
+}
+function openSheet(type){
+ if(!state)return;
+ view=type;$('search').value='';details();$('records').scrollTop=0;
+ if(!$('modal').open)$('modal').showModal();
+ if(!matchesSmall()&&!$('search').hidden)$('search').focus();
+ else $('close').focus();
+}
+function matchesSmall(){return innerWidth<=650}
+for(const [id,type] of Object.entries({steps:'plan',cycle:'plan',agents:'agents',lead:'agents',observer:'agents',reviews:'reviews',find:'all',all:'all',finished:'passed',passed:'passed'}))
+ $(id).onclick=()=>openSheet(type);
+$('search').oninput=details;
+$('close').onclick=()=>$('modal').close();
+$('modal').onclick=e=>{if(e.target===$('modal'))$('modal').close()};
+document.addEventListener('click',e=>{
+ const button=e.target.closest('[data-index]');
+ if(button){selected=state.tasks[Number(button.dataset.index)].id;openSheet('task')}
+ if(e.target.closest('[data-all]'))openSheet('all');
+});
+document.addEventListener('keydown',e=>{if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&e.target!==$('search')){e.preventDefault();openSheet('all')}});
+$('prev').onclick=()=>{page--;render()};$('next').onclick=()=>{page++;render()};
+$('full').hidden=!document.fullscreenEnabled;
+$('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
+function motion(){
+ document.body.classList.toggle('still',paused||error||state?.phase==='paused'||state?.phase==='approved');
+ $('motion').innerHTML=icon(paused?'play':'pause');
+ $('motion').title=(paused?'Resume':'Pause')+(demo?' demo':' animation');
+ $('motion').setAttribute('aria-label',$('motion').title);
+}
+$('motion').onclick=()=>{paused=!paused;motion();sync()};
+function sync(){
+ const label=error?'Disconnected':demo?(paused?'Demo paused':'Demo'):state?.phase==='approved'?'Closed':state?.phase==='paused'?'Paused':'Live';
+ $('sync').lastElementChild.textContent=label;$('sync').dataset.state=error?'error':demo?'demo':'local';
+ $('stamp').textContent=error?'Feed unavailable · Retrying':demo?'Sample project · Simulated activity':state?.updated?'Updated '+new Date(state.updated).toLocaleString():'Waiting for checkpoint';
+}
+window.genstackUpdate=data=>{
+ if(!data||!Array.isArray(data.tasks)||typeof data.version!=='number')return;
+ const changed=!state||state.version!==data.version||error;
+ error=false;
+ state=data;
+ if(changed){sync();motion();render()}
+};
+let loading=false;
+function refresh(){
+ if(document.hidden||loading)return;
+ if(demo){
+   if(!state||(!paused&&!$('modal').open)){window.genstackUpdate(demo[offset++%demo.length])}
+   return;
+ }
+ loading=true;
+ const script=document.createElement('script');
+ script.src='./dashboard-data.js?v='+Date.now();
+ script.onload=()=>{loading=false;script.remove()};
+ script.onerror=()=>{
+   script.onload();
+   if(!error){error=true;sync();motion();render()}
+ };
+ document.head.append(script);
+}
+window.addEventListener('resize',()=>{if(state)render()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!demo)refresh()});
+motion();refresh();
+setInterval(refresh,demo?5500:1600);
+</script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+{
+  "name": "genstack",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "bin": {
+    "genstack": "bin/install.cjs"
+  },
+  "files": [
+    "bin/install.cjs",
+    "install.py",
+    "genstack"
+  ]
+}

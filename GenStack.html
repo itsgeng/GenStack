@@ -133,7 +133,7 @@ SOFTWARE.
     </section>
     <details>
       <summary>How it works</summary>
-      <p>Each project starts in a new Lead thread. Every task gets a worker and a reviewer. If a review is inconclusive, a new reviewer checks it. The Lead resolves any remaining uncertainty.</p>
+      <p>Each project starts in a new Lead thread. Workers use High, Extra High or Max reasoning depending on the task. Each has a Light reviewer. A Light agent starts your live dashboard right away.</p>
       <p>The Lead assembles and builds the finished result. After independent checks, you get the work, evidence and design alternatives for approval.</p>
       <p>Your host controls threads, agents and wake-ups. If it cannot open the Lead thread, take the handoff to a fresh chat.</p>
     </details>
@@ -141,7 +141,7 @@ SOFTWARE.
   <section id="thumbnail" aria-label="Workflow diagram">
     <div id="map"><template id="diagramSource"><style>:host{display:block}svg{display:block;width:100%;height:auto}</style><svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 1200 1200" role="img" aria-labelledby="gs-title gs-detail">
   <title id="gs-title">GenStack</title>
-  <desc id="gs-detail">The Max Lead plans in a new thread and dispatches a swarm of task pairs. Each new task gets a High worker and Light Soft auditor. Uncertain audits go to a fresh High Hard auditor, then to the Lead to continue or replace the pair. Failed work returns for repair. Once all parts pass, the Lead assembles and builds the whole deliverable. A fresh pair tests it end to end. Only the user can approve. Revisions restart the loop.</desc>
+  <desc id="gs-detail">The Max Lead starts the live dashboard with a Light agent, plans in a new thread and dispatches a swarm of task pairs. Each new task gets a High, Extra High or Max worker and Light Soft auditor. Uncertain audits go to a fresh Hard auditor, then to the Lead to continue or replace the pair. Failed work returns for repair. Once all parts pass, the Lead assembles and builds the whole deliverable. A fresh pair tests it end to end. Only the user can approve. Revisions restart the loop.</desc>
   <defs>
     <style>
       text { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 28px; fill: #000; letter-spacing: -.6px }
@@ -163,6 +163,7 @@ SOFTWARE.
   <text class="gs-code gs-end" x="1144" y="76">$Genstack [Target Baseline]</text>
   <g transform="translate(0 -27)">
   <g class="gs-line">
+    <path d="M805 243 H870" class="gs-tip" stroke-dasharray="7 7"/>
     <path d="M600 291 V365" class="gs-tip"/>
     <path d="M600 328 H258 Q240 328 240 346 V365" class="gs-tip"/>
     <path d="M600 328 H942 Q960 328 960 346 V365" class="gs-tip"/>
@@ -179,6 +180,9 @@ SOFTWARE.
     <path d="M525 1049 H675" class="gs-tip"/>
   </g>
   <g class="gs-center">
+    <rect x="870" y="197" width="240" height="92" rx="24" class="gs-box"/>
+    <text x="990" y="238">Live dashboard</text>
+    <text x="990" y="269" class="gs-label">Light agent</text>
     <rect x="395" y="187" width="410" height="112" rx="56" fill="#000"/>
     <text x="600" y="237" class="gs-big gs-inverse">Lead Agent · Max</text>
     <text x="600" y="272" class="gs-label gs-inverse">Research, plan and set checks</text>
@@ -196,8 +200,8 @@ SOFTWARE.
     <text x="836" y="484">Soft audit</text>
     <g class="gs-end">
       <text x="364" y="411" class="gs-label">High</text>
-      <text x="724" y="411" class="gs-label">High</text>
-      <text x="1084" y="411" class="gs-label">High</text>
+      <text x="724" y="411" class="gs-label">Extra High</text>
+      <text x="1084" y="411" class="gs-label">Max</text>
       <text x="364" y="483" class="gs-label">Light</text>
       <text x="724" y="483" class="gs-label">Light</text>
       <text x="1084" y="483" class="gs-label">Light</text>
@@ -215,7 +219,7 @@ SOFTWARE.
     <text x="345" y="701" class="gs-big gs-inverse">Lead builds</text>
     <text x="345" y="734" class="gs-label gs-inverse">Assemble the full result</text>
     <rect x="675" y="656" width="360" height="104" rx="24" class="gs-box"/>
-    <text x="855" y="701" class="gs-big">Hard audit · High</text>
+    <text x="855" y="701" class="gs-big">Hard audit</text>
     <text x="855" y="734" class="gs-label">A fresh reviewer</text>
     <rect x="675" y="837" width="360" height="90" rx="24" class="gs-box"/>
     <text x="855" y="876" class="gs-big">Lead decides</text>
@@ -260,9 +264,17 @@ Recognize the command case-insensitively. Preserve everything after it as the ta
 2. **New project.** The requesting chat is the launcher. Choose a short name, reserve an isolated project folder or host record and save the exact target and launcher identity. On Codex read the launch mapping before dispatch. Open a **new, user-visible thread** titled `&lt;Name&gt; | Lead Agent` with **Max** reasoning. Send the target, instructions, permissions, project location, launcher identity and a `GenStack Lead handoff` marker. Never assign the Lead to a subagent, rename the requesting chat into the Lead or start project work there.
 3. **Verify the handoff.** Check the host's new thread identity, title, project and effort. The new Lead verifies its own distinct thread and matching project, binds its ID once to the checkpoint and starts work there. A marker alone is insufficient. The launcher verifies the recorded ID against the new thread receipt and gives the user a link or host reference. Only the bound Lead dispatches workers. Reuse that thread for every wake, repair and approval cycle. If creation is uncertain, reconcile the receipt, project and open threads before retrying.
 4. **If blocked**, stop before dispatch. Explain the missing capability or permission and give a copyable handoff for a separate new chat. Where users must open chats manually, include the complete instructions and target. Start only after the user explicitly opens and designates that fresh chat as the Lead. Record its identity or a unique project reference and any effort limits. Never silently continue in the launcher.
-5. **Inside the Lead thread**, check actual capabilities. Request High for workers and Hard reviewers and Light for Soft reviewers. Map to the closest available effort and report fixed or unknown settings. If independent agents are unavailable, label sequential self-checks and leave required independent review unverified. Use timed waits where available. Otherwise advance authorized work now and leave a resumable checkpoint. Never claim a thread, timer, test, source or independent review that did not exist.
+5. **Inside the Lead thread**, check actual capabilities. Choose High, Extra High or Max for workers and Hard reviewers by complexity. Keep Soft reviewers and the dashboard agent at Light. Map to the closest available effort and report fixed or unknown settings. If independent agents are unavailable, label sequential self-checks and leave required independent review unverified. Use timed waits where available. Otherwise advance authorized work now and leave a resumable checkpoint. Never claim a thread, timer, test, source or independent review that did not exist.
 
-## Lead • define success before dispatch
+## Start the live dashboard immediately
+
+As soon as the new Lead verifies and binds the thread, start a **Light** dashboard subagent in parallel with planning. Do this automatically for every setup. Never ask a dashboard preference question. Give the helper the viewer location and minimum status data. Keep it separate from the worker and reviewer pairs. The Lead remains the sole checkpoint writer.
+
+Open one local, read-only page and share its link early. Show the roadmap and current step, all tasks, assigned agents and reasoning levels, and Soft and Hard audit states. Connect each worker to its reviewer. Use small original icons, restrained motion for active work and expandable detail for larger swarms. Keep raw prompts and logs private.
+
+Verify the page against the checkpoint and release the setup agent. Refresh the view automatically after each saved update without model polling. Reuse it on retries, wakes and revisions. Where a host lacks subagents, set up the page directly in the verified Lead thread and disclose the limit. If it lacks a live display, provide the same compact status view inline at each handoff and label it as a snapshot.
+
+## Lead • define success before task dispatch
 
 - Research the target, existing project and prior decisions. Identify relevant principles, skills and primary evidence. Delegate deep investigations and substantial component work. **The Lead personally builds, assembles and delivers the complete result.** Define the interfaces, assembly steps and final user workflow before splitting the work.
 - Map a roadmap of dependencies and milestones. For the whole user workflow, each subsystem and their handoffs, record **criterion | starting observation | target | repeatable check | regression limit | evidence**. Link each smaller check to a user outcome. Include a likely failure case. For qualitative work use examples and a concrete rubric. Label proposed thresholds and unknowns.
@@ -274,7 +286,15 @@ Recognize the command case-insensitively. Preserve everything after it as the ta
 
 Dispatch as many independent pairs as useful within live capacity. Queue remaining tasks. Protect weekly usage by sharing only the relevant evidence, reusing verified results that are still current and avoiding duplicate investigations. Escalate only unresolved reviews. Check remaining usage when the host exposes it and respect any user-specified budget. Assign one writer per overlapping artifact. Keep capacity for audits or run them sequentially. Reviewers never spawn reviewers. Give research, implementation, fixes that constitute new tasks, and independent integration checks the same pairing. Reserve final assembly for the Lead.
 
-**Worker • High.** Give one task ID, goal, dependencies, allowed changes, relevant context, acceptance checks and an ETA. Return the exact artifact revision, evidence with reproduction steps, failures, unresolved issues, decisions and revised ETA. Keep raw logs outside the handoff.
+**Reasoning by complexity.** Choose the lowest level that fits each new assignment, including integration checks and Hard reviews. Record the actual level. Reassess on replacement. The Lead stays at Max.
+
+| Level | Use when |
+| --- | --- |
+| High | The task is well scoped, the interface is known and a direct check can establish success. |
+| Extra High | Several subsystems interact, evidence conflicts or the task needs a nontrivial investigation. |
+| Max | Architecture or correctness hinges on unresolved trade-offs, a failure is costly, or simpler attempts failed to resolve the cause. |
+
+**Worker.** Give one task ID, goal, dependencies, allowed changes, relevant context, acceptance checks and an ETA. Return the exact artifact revision, evidence with reproduction steps, failures, unresolved issues, decisions and revised ETA. Keep raw logs outside the handoff.
 
 **Soft Audit / Validate / Review • Light.** Assign one dedicated independent reviewer per worker. Instantiate when the work is ready if useful. Review read-only against the brief and checks. Inspect the actual revision and reproduce the decisive check. Report a verdict, criterion, observation, evidence pointer and smallest corrective action or uncertainty.
 
@@ -282,7 +302,7 @@ Dispatch as many independent pairs as useful within live capacity. Queue remaini
 | --- | --- |
 | PASS | Accept only that task revision. Release its dependents. |
 | FAIL | Return a reproducible defect to the same worker for repair. Repeat Soft review on the changed revision. |
-| UNDECIDED at Soft | Spawn a **fresh Hard Audit / Validate / Review agent • High** for this escalation. Supply the artifact, checks, evidence and precise uncertainty. Seek an independent decisive test. |
+| UNDECIDED at Soft | Spawn a **fresh Hard Audit / Validate / Review agent** at the complexity-appropriate level for this escalation. Supply the artifact, checks, evidence and precise uncertainty. Seek an independent decisive test. |
 | UNDECIDED at Hard | Return to the Lead. Choose **continue** with a specific new test or approach, or **retire and replace** the worker and its Soft partner. Repeat from Soft. |
 
 Hard PASS and FAIL follow the same rules. If an unpassed worker's history grows long, repeated attempts add no evidence, or relevant context is lost, retire the pair even after a concrete failure. Hand the fresh pair only the target slice, current revision, failed checks, evidence and next hypothesis. Stop the old writer first. Ignore stale or duplicate results. Never pass by exhaustion.
@@ -296,7 +316,7 @@ Hard PASS and FAIL follow the same rules. If an unpassed worker's history grows 
 
 1. As accepted pieces arrive, personally connect the interfaces and resolve conflicts. After all parts pass, **perform the actual final assembly and build**. For software, merge, wire, build and package. For documents or creative work, compose, edit and export the unified result. A stack of accepted parts or a status report is insufficient.
 2. Open or run the deliverable as the user would. Exercise the decisive end-to-end workflow, record the exact build revision, artifact location, actions and observations. Fix small integration gaps directly. Delegate substantial repairs. Recheck changed components, rebuild and repeat.
-3. Send **that exact build** to a fresh High worker and dedicated Light reviewer for independent integration checks. They verify the original target, updates, subsystem boundaries, regressions and complete user journey. The Lead retains ownership. A new build invalidates old integration results. A failed build or check reopens the affected tasks and dependents. Untested required checks stay open.
+3. Send **that exact build** to a fresh worker at the appropriate reasoning level and a dedicated Light reviewer for independent integration checks. They verify the original target, updates, subsystem boundaries, regressions and complete user journey. The Lead retains ownership. A new build invalidates old integration results. A failed build or check reopens the affected tasks and dependents. Untested required checks stay open.
 4. Continue until the complete target passes. If no authorized step can advance it, record the missing prerequisite and resume condition. Do not present a blocked result as complete.
 
 ## User approval

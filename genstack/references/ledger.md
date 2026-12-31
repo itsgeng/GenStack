@@ -18,7 +18,7 @@ python /path/to/skill/scripts/genstack.py bind "Audio Trimmer" 0
 python /path/to/skill/scripts/genstack.py apply "Audio Trimmer" 1 --file events.json
 ```
 
-`bind` stores the new `thread_id` and opens planning. Binding the launcher, rebinding a project or writing from another thread fails. The CLI reads `CODEX_THREAD_ID`. Only if the host omits it, pass the verified ID via `--launcher-id` to `init` and `--thread-id` to subsequent writes. Never set a fabricated identity. Use `show` for read-only inspection from either thread.
+`bind` stores the new `thread_id`, opens planning and creates the dashboard. Start the [Light helper](dashboard.md) immediately. Always use the new version from `show` after each additional event. Binding the launcher, rebinding a project or writing from another thread fails. The CLI reads `CODEX_THREAD_ID`. Only if the host omits it, pass the verified ID via `--launcher-id` to `init` and `--thread-id` to subsequent writes. Never set a fabricated identity. Use `show` for read-only inspection from either thread.
 
 ## Record work
 
@@ -26,8 +26,8 @@ python /path/to/skill/scripts/genstack.py apply "Audio Trimmer" 1 --file events.
 
 ```json
 [
-  {"op":"plan","roadmap":"Load audio, draw the waveform and use the same selection for playback and WAV export.","goals":{"overall":"Select 1 to 3 seconds of a recording. The preview and exported WAV contain the same two seconds.","selection":"Dragging either edge updates the preview range.","export":"Reopen the WAV and check that it contains only the selected audio."}},
-  {"op":"assign","id":"selection","goal":"Draw the waveform and let the user drag the start and end of a clip.","worker":"W1","soft":"S1","eta_s":180}
+  {"op":"plan","milestones":["Selection","Playback","Export","Verification"],"roadmap":"Load audio, draw the waveform and use the same selection for playback and WAV export.","goals":{"overall":"Select 1 to 3 seconds of a recording. The preview and exported WAV contain the same two seconds.","selection":"Dragging either edge updates the preview range.","export":"Reopen the WAV and check that it contains only the selected audio."}},
+  {"op":"assign","id":"selection","goal":"Draw the waveform and let the user drag the start and end of a clip.","worker":"W1","effort":"xhigh","soft":"S1","eta_s":180}
 ]
 ```
 
@@ -37,12 +37,14 @@ Only the Lead writes. Use unique task IDs and fresh, distinct role IDs across th
 
 | op | Required fields or action |
 | --- | --- |
-| plan | `roadmap`, `goals` with `overall` and one or more named subsystem checks. Preserve earlier user constraints. |
-| assign | `id`, `goal`, `worker`, `soft`, `eta_s`. Attempt starts at 1. |
+| plan | `roadmap`, `goals` with `overall` and one or more named subsystem checks. Preserve earlier user constraints. Optionally include `milestones` as ordered, short labels. The first becomes current. |
+| milestone | Set `step` to the zero-based index of the current milestone. Update this when the roadmap advances or backtracks. |
+| dashboard | [Register the Light setup agent](dashboard.md) with `agent` and `status` set to `starting`, `ready` or `error`. The page is created automatically on bind. |
+| assign | `id`, `goal`, `worker`, `soft`, `eta_s`. Include the worker’s `effort` (`high` by default, `xhigh` or `max`). Attempt starts at 1. |
 | submit | `id`, `attempt`, `by` (worker ID), `revision`, `evidence`, `eta_s` for Soft. |
 | review | `id`, `attempt`, `by` (current reviewer), `revision`, `evidence`, `verdict`. See below. |
 | continue | After Hard uncertainty, send `id`, `attempt`, `reason` and `eta_s`. Include a changed approach. |
-| replace | Same fields plus fresh `worker` and `soft`. Stop the prior writer first. |
+| replace | Same fields plus fresh `worker` and `soft`. Stop the prior writer first. Set `effort` to change the level on replacement, otherwise it is inherited. |
 | eta | `id`, `attempt`, `eta_s`. Use positive whole seconds remaining for the next actor. |
 | decision | `question`, `choice`, `alternatives`, `why` as text. Include trade-offs and evidence. |
 | build | After all component passes, record `by` equal to `lead`, `revision` and `evidence` of actual assembly and a user workflow check. For a local artifact supply both project-relative `file` and lowercase `sha256`. The CLI checks the bytes at build and again at approval. Rebuilding discards any active integration assignment. |
@@ -53,7 +55,7 @@ Only the Lead writes. Use unique task IDs and fresh, distinct role IDs across th
 
 - `PASS` on integration also requires `checks`, an object containing passing evidence for every goal, with exactly the same keys. It leads to `awaiting_approval`. Stop wakes and present the verified revision.
 - `FAIL` needs `eta_s` for the repair. Failure, continuation and replacement increment `attempt`. An integration failure in the deliverable requires the Lead to fix and rebuild or replan. Only repair of the test itself can keep the identical build.
-- Soft `UNDECIDED` needs a fresh `hard` ID and `eta_s`. Hard `UNDECIDED` calls for immediate Lead action.
+- Soft `UNDECIDED` needs a fresh `hard` ID, `eta_s` and `hard_effort` (`high` by default, `xhigh` or `max`). Hard `UNDECIDED` calls for immediate Lead action.
 - `next_wake_utc` is a deadline, never a receipt. Check `next_action` and `phase` first. A past deadline calls for reconciliation now.
 
 ## Approval and older checkpoints

@@ -70,6 +70,7 @@ def bind(state, thread_id, launcher=None):
     launcher = launcher.strip()
     fresh(state, dict(launcher=launcher, thread=thread_id), "launcher", "thread")
     state.update(launcher_id=launcher, thread_id=thread_id)
+    state.setdefault("dashboard", dict(agent=None, effort="low", status="pending"))
     if state["phase"] == "launching":
         state["phase"] = "planning"
     return dict(op="bind", launcher_id=launcher, thread_id=thread_id)
@@ -223,8 +224,14 @@ def verify_file(folder, build):
 
 def withdraw(state):
     state.update(tasks={}, phase="planning")
-    for key in ("revision", "checks", "build", "approval"):
+    for key in ("revision", "checks", "build", "approval", "roadmap", "milestones", "step"):
         state.pop(key, None)
+
+
+def effort(event, key="effort", default="high"):
+    value = event.get(key, default)
+    require(value in ("high", "xhigh", "max"), f"Use high, xhigh or max for {key}")
+    return value
 
 
 def apply(state, event, at):
@@ -238,6 +245,15 @@ def apply(state, event, at):
         require(op == "resume", "Resume before updating a paused run")
         state["phase"] = state.pop("previous")
         state.pop("blocker")
+        return
+    if op == "dashboard":
+        status = string(event, "status")
+        require(status in ("starting", "ready", "error"), "Invalid dashboard status")
+        require(event.get("effort", "low") == "low", "Use Light reasoning for the dashboard")
+        agent = string(event, "agent")
+        if state.get("dashboard", {}).get("agent") != agent:
+            fresh(state, event, "agent")
+        state["dashboard"] = dict(agent=agent, effort="low", status=status)
         return
     if op == "pause":
         state.update(previous=phase, phase="paused", blocker=string(event, "reason"))
@@ -276,9 +292,20 @@ def apply(state, event, at):
         for key in goals:
             require(key.strip(), "Provide named goals")
             string(goals, key)
+        if "milestones" in event:
+            steps = event["milestones"]
+            require(isinstance(steps, list) and steps and all(isinstance(m, str) and m.strip() for m in steps),
+                    "Give ordered milestone names")
+            state.update(milestones=steps, step=0)
         state.update(phase="working", goals=goals, roadmap=string(event, "roadmap"))
         return
     require(phase == "working", "Record a plan first")
+    if op == "milestone":
+        step = event.get("step")
+        require(type(step) is int and 0 <= step < len(state.get("milestones", [])),
+                "Choose a zero-based step from the current plan")
+        state["step"] = step
+        return
     if op == "build":
         require(string(event, "by") == "lead", "The Lead must assemble and check the build")
         parts = {k: t for k, t in tasks.items() if not t["integration"]}
@@ -299,7 +326,7 @@ def apply(state, event, at):
         else:
             require("build" not in state, "Use replan before changing the assembled work")
         tasks[key] = dict(goal=string(event, "goal"), phase="worker",
-                          attempt=1, integration=op == "integrate",
+                          attempt=1, integration=op == "integrate", effort=effort(event),
                           eta=deadline(event, at), **fresh(state, event, "worker", "soft"))
         state["task_ids"].append(key)
         return
@@ -317,9 +344,14 @@ def apply(state, event, at):
         require(op == "replace" or stage == "lead", "Continue only after escalation")
         if op == "replace":
             task.update(fresh(state, event, "worker", "soft"))
+            task["effort"] = effort(event, default=task.get("effort", "high"))
+        else:
+            require(event.get("effort", task.get("effort", "high")) == task.get("effort", "high"),
+                    "Replace the pair to change reasoning effort")
         task.update(phase="worker", attempt=task["attempt"] + 1,
                     next_step=string(event, "reason"), eta=deadline(event, at))
         task.pop("hard", None)
+        task.pop("hard_effort", None)
         return
     require(stage != "lead", "Lead must choose continue or replace")
     require(string(event, "by") == task[stage], "Wrong agent for this stage")
@@ -334,7 +366,7 @@ def apply(state, event, at):
     require(op == "review" and stage in ("soft", "hard"), "Wrong stage or event")
     require(string(event, "revision") == task["revision"], "Review the current revision")
     verdict = string(event, "verdict")
-    task["finding"] = string(event, "evidence")
+    task.update(finding=string(event, "evidence"), verdict=verdict, reviewed_by=stage)
     if verdict == "PASS":
         if task["integration"]:
             checks = event.get("checks")
@@ -347,9 +379,11 @@ def apply(state, event, at):
     elif verdict == "FAIL":
         task.update(phase="worker", attempt=task["attempt"] + 1, eta=deadline(event, at))
         task.pop("hard", None)
+        task.pop("hard_effort", None)
     elif verdict == "UNDECIDED":
         if stage == "soft":
-            task.update(phase="hard", eta=deadline(event, at), **fresh(state, event, "hard"))
+            task.update(phase="hard", eta=deadline(event, at), hard_effort=effort(event, "hard_effort"),
+                        **fresh(state, event, "hard"))
         else:
             task.update(phase="lead", eta=None)
     else:
@@ -387,6 +421,18 @@ def save(path, state):
         temp.replace(path)
     finally:
         temp.unlink(missing_ok=True)
+
+
+def render_dashboard(folder, state):
+    """A failed projection must never undo a committed ledger event."""
+    try:
+        from dashboard import publish
+        publish(folder, state)
+    except (OSError, ImportError, ValueError, KeyError, TypeError) as exc:
+        print(f"Dashboard unavailable ({exc}). Checkpoint saved. Retry with dashboard PROJECT.",
+              file=sys.stderr)
+        return False
+    return True
 
 
 def read_events(source):
@@ -441,6 +487,8 @@ def update(path, args):
         state["version"] += 1
         state["history"].append(dict(at=at.isoformat(), events=batch))
         save(path, state)
+        if state.get("thread_id"):
+            render_dashboard(path.parent, state)
         return state
     finally:
         lock.unlink()
@@ -454,6 +502,9 @@ def main():
         init.add_argument(arg)
     init.add_argument("--launcher-id", help="Original thread when CODEX_THREAD_ID is unavailable")
     commands.add_parser("show", help="Read a checkpoint without writing").add_argument("project")
+    viewer = commands.add_parser("dashboard", help="Refresh the dashboard without changing state")
+    viewer.add_argument("project")
+    viewer.add_argument("--open", action="store_true", help="Open the view in your browser")
     for name, help_text in (("bind", "Register the new Lead thread once"),
                             ("migrate", "Back up and upgrade a legacy checkpoint"),
                             ("apply", "Read one JSON event or an array from stdin or --file")):
@@ -476,6 +527,22 @@ def main():
     else:
         folder = Path(args.project)
         path = folder / ".genstack" / "state.json"
+        if args.cmd == "dashboard":
+            lock = path.with_suffix(".lock")
+            lock.open("x").close()
+            try:
+                state = load_checkpoint(path.read_bytes())[0]
+                require(state.get("thread_id"), "Bind a Lead before starting the dashboard")
+                require(render_dashboard(path.parent, state), "Could not refresh the dashboard")
+            finally:
+                lock.unlink()
+            html = (path.parent / "dashboard.html").resolve()
+            print(str(html))
+            if args.open:
+                import webbrowser
+                if not webbrowser.open(html.as_uri()):
+                    print("No browser available. Open the local path above.", file=sys.stderr)
+            return
         state = load_checkpoint(path.read_bytes())[0] if args.cmd == "show" else update(path, args)
     print(json.dumps(dict(summary(state), project=str(folder.resolve())), indent=2))
 

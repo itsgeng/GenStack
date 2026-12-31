@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1040" width="720" height="1040" role="img" aria-labelledby="title description">
   <title id="title">GenStack workflow</title>
-  <desc id="description">A fresh Max Lead thread assigns parallel tasks to High workers, each paired with a Light Soft auditor. Unclear verdicts go to a fresh High Hard auditor and then the Lead. Failed tasks return to their own pair. Once all parts pass, the Lead assembles the build. A fresh pair checks it. Only the user can approve it.</desc>
+  <desc id="description">A fresh Max Lead thread starts the live dashboard with a Light agent and assigns parallel tasks to High, Extra High or Max workers, each paired with a Light Soft auditor. Unclear verdicts go to a fresh Hard auditor and then the Lead. Failed tasks return to their own pair. Once all parts pass, the Lead assembles the build. A fresh pair checks it. Only the user can approve it.</desc>
   <defs>
     <style>
       text {font: 14px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; fill: #f0f6fc; text-anchor: middle}
@@ -18,6 +18,7 @@
   <rect width="720" height="1040" fill="#0d1117"/>
   <g class="edge">
     <path d="M338 54V78"/>
+    <path d="M196 111H168" stroke-dasharray="4 3"/>
     <path d="M338 143V172"/>
     <path d="M338 206V229"/>
     <path d="M249 189H170Q151 189 151 208V229"/>
@@ -49,7 +50,10 @@
   <rect class="box" x="251" y="16" width="174" height="38"/>
   <text x="338" y="40">Target baseline</text>
   <rect class="lead" x="196" y="79" width="284" height="64"/>
-  <text class="ink bold" x="338" y="104">Lead · Max</text>
+  <text class="ink bold" x="338" y="104">Lead thread · Max</text>
+  <rect class="box" x="19" y="85" width="148" height="52"/>
+  <text x="93" y="107">Live dashboard</text>
+  <text x="93" y="125">Light agent</text>
   <text class="ink" x="338" y="126">Research, roadmap, checks and ETAs</text>
   <rect class="box" x="249" y="173" width="178" height="33"/>
   <text class="bold" x="338" y="195">Agent swarm</text>
@@ -69,14 +73,14 @@
     <path d="M338 872L473 920L338 968L203 920Z"/>
   </g>
   <text x="151" y="254">Worker 1 · High</text>
-  <text x="338" y="254">Worker 2 · High</text>
-  <text x="525" y="254">Worker 3 · High</text>
+  <text x="338" y="254">Worker 2 · Extra High</text>
+  <text x="525" y="254">Worker 3 · Max</text>
   <text x="151" y="318">Soft audit 1 · Light</text>
   <text x="338" y="318">Soft audit 2 · Light</text>
   <text x="525" y="318">Soft audit 3 · Light</text>
   <text x="338" y="403">Soft verdict</text>
   <text x="338" y="421">per task</text>
-  <text x="338" y="516">Fresh Hard audit · High</text>
+  <text x="338" y="516">Fresh Hard audit</text>
   <text x="144" y="606">Repair and retest</text>
   <path class="lead" d="M338 552L421 601L338 650L255 601Z"/>
   <text class="ink bold" x="338" y="606">Lead decision</text>

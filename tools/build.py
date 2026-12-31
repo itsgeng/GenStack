@@ -1,5 +1,6 @@
 """Build the paste-in prompt, offline builder, dark diagram and skill license."""
 import argparse
+import json
 from html import escape
 from pathlib import Path
 import re
@@ -9,6 +10,44 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def read(name):
     return (ROOT / name).read_text(encoding="utf-8")
+
+
+def dashboard_demo():
+    """A labeled offline replay, separate from the installed live viewer."""
+    rows = [
+        ("Waveform editor", "Pulse", "Iris", "xhigh"),
+        ("Clip preview", "Echo", "June", "high"),
+        ("WAV export", "Atlas", "Kit", "max"),
+        ("Keyboard controls", "Nova", "Sage", "high"),
+        ("Audio import", "Reed", "Lux", "high"),
+        ("Time selection", "Mira", "Fin", "xhigh"),
+    ]
+    frames = []
+    for version, stages in enumerate([
+        ("worker", "soft", "hard", "worker"),
+        ("soft", "soft", "hard", "worker"),
+        ("soft", "passed", "hard", "soft"),
+        ("passed", "passed", "passed", "passed"),
+    ], 1):
+        tasks = []
+        for i, ((goal, worker, soft, effort), phase) in enumerate(zip(rows, stages + ("passed", "passed")), 1):
+            task = dict(id=f"T{i}", goal=goal, worker=worker, soft=soft, effort=effort,
+                        attempt=1, phase=phase, integration=False, eta=None, verdict=None)
+            if i == 3:
+                task.update(hard="Orbit", hard_effort="xhigh", verdict="UNDECIDED", reviewed_by="soft")
+            if phase == "passed":
+                task.update(verdict="PASS", reviewed_by="hard" if i == 3 else "soft")
+            tasks.append(task)
+        frames.append(dict(name="Audio Trimmer", version=version, cycle=1, phase="working",
+                           roadmap="Trim a recording on a waveform, preview the clip and export a WAV.",
+                           milestones=[], step=0, tasks=tasks,
+                           dashboard=dict(agent="Scout", effort="low", status="ready")))
+    template = read("genstack/assets/dashboard.html")
+    marker = '<script id="demo" type="application/json">null</script>'
+    if template.count(marker) != 1:
+        raise ValueError("Missing dashboard replay marker")
+    payload = json.dumps(frames, separators=(",", ":")).replace("<", "\\u003c")
+    return template.replace(marker, marker.replace("null", payload))
 
 
 def render():
@@ -30,6 +69,7 @@ def render():
     charset = '<meta charset="utf-8">'
     page = page.replace(charset, charset + "\n<!--\n" + license_text + "-->", 1)
     return {
+        "examples/dashboard.html": dashboard_demo(),
         "GenStack.md": prompt,
         "GenStack.html": page,
         "docs/genstack-dark.svg": inverse,

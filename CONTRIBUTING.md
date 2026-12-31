@@ -7,9 +7,10 @@ Start with a small example of the behavior you want to change. Include the targe
 - Edit [the skill](genstack/SKILL.md) for changes to the workflow. Keep the portable instructions self-contained above the optional host section.
 - When routing changes, update the [README diagram](docs/workflow.svg), [Mermaid source](docs/workflow.md) and [square diagram](docs/genstack.svg) together. The build creates the inverse version of the square diagram.
 - Edit [the page template](tools/builder.template.html) for the local prompt builder. Keep it usable offline.
+- Edit the [dashboard template](genstack/assets/dashboard.html) and rebuild the synthetic [demo](examples/dashboard.html). For visual changes, refresh the [README preview](docs/dashboard.png) from the demo at 1280 × 735. Never commit a project feed.
 - For ledger changes, include a reproducible regression test and update [the event reference](genstack/references/ledger.md).
 
-Run these from the repository root with Python 3.9 or newer. The tests use temporary local projects, synthetic replies and the standard library.
+Run these from the repository root with Python 3.11 or newer to include the installer tests. The tests use temporary local projects, synthetic replies and the standard library.
 
 ```sh
 python tools/build.py

@@ -1,8 +1,8 @@
 # GenStack workflow
 
-Each project starts in a new, visible Max Lead thread. Feedback and revisions stay in that thread.
+Each project opens in a fresh Max Lead thread. A Light agent opens and verifies the [live dashboard](../genstack/references/dashboard.md) while the Lead plans the work. Revisions stay in that thread.
 
-This example shows three tasks running in parallel. The Lead sizes the swarm to the work and available capacity. Each has a fresh worker and its own independent Soft reviewer. A failed check sends only that task back to its worker for repair. The Lead owns the final build and verifies that it meets the target.
+The three worker and reviewer pairs below illustrate how the swarm scales. The Lead chooses High, Extra High or Max reasoning for each worker and Hard reviewer based on task complexity. A failed check sends only the affected task back for repair.
 
 ```mermaid
 ---
@@ -21,11 +21,12 @@ config:
     padding: 9
 ---
 flowchart TD
-  U["Target baseline"] --> L["Lead · Max<br/>Research, roadmap, checks and ETAs"]
+  U["Target baseline"] --> L["Lead thread · Max<br/>Research, roadmap, checks and ETAs"]
+  L -.-> M["Live dashboard<br/>Light agent"]
   L --> swarm["Agent swarm"]
   swarm --> W1["Worker 1 · High"]
-  swarm --> W2["Worker 2 · High"]
-  swarm --> W3["Worker 3 · High"]
+  swarm --> W2["Worker 2 · Extra High"]
+  swarm --> W3["Worker 3 · Max"]
   W1 --> S1["Soft audit 1 · Light"]
   W2 --> S2["Soft audit 2 · Light"]
   W3 --> S3["Soft audit 3 · Light"]
@@ -34,7 +35,7 @@ flowchart TD
   S3 --> V
   V -->|Fail| R["Repair and retest"]
   R -->|Recheck| swarm
-  V -->|Unclear| H["Fresh Hard audit · High"]
+  V -->|Unclear| H["Fresh Hard audit"]
   H -->|Fail| R
   H -->|Unclear| D{"Lead decision"}
   D -->|New approach| R
@@ -51,7 +52,7 @@ flowchart TD
   A -->|Explicit approval| C["Complete"]
   classDef role fill:#161b22,color:#f0f6fc,stroke:#8b949e,stroke-width:1px
   classDef lead fill:#f0f6fc,color:#0d1117,stroke:#f0f6fc,stroke-width:1px
-  class U,swarm,W1,W2,W3,S1,S2,S3,V,R,H,X,P,I,A role
+  class U,M,swarm,W1,W2,W3,S1,S2,S3,V,R,H,X,P,I,A role
   class L,D,B,C lead
 ```
 
