@@ -1,5 +1,6 @@
-"""Optional, local GenStack ledger. Python 3.9+, standard library only."""
+"""Local GenStack ledger. Python 3.9+, standard library only."""
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -42,15 +43,188 @@ def fresh(state, event, *roles):
     return ids
 
 
-def create(name, baseline):
+def actor(supplied):
+    current = os.environ.get("CODEX_THREAD_ID")
+    require(not (current and supplied and current != supplied), "Thread ID conflicts with the host")
+    return string({"thread_id": current or supplied}, "thread_id").strip()
+
+
+def create(name, baseline, launcher):
     require(name == name.strip() and name and not name.endswith(".")
             and not re.search(r'[<>:"/\\|?*\x00-\x1f]', name)
             and not re.fullmatch(r"(?i)(?:con|prn|aux|nul|com\d|lpt\d)(?:\..*)?", name),
             "Give a short, safe project name without a path")
     require(baseline.strip() and baseline.strip() != "[Target Baseline]", "Provide a target")
     return dict(name=name, lead=name + " | Lead Agent", baseline=baseline,
-                phase="planning", cycle=1, version=0, tasks={}, decisions=[],
+                schema_version=2, launcher_id=launcher, thread_id=None,
+                phase="launching", cycle=1, version=0, tasks={}, decisions=[],
                 feedback=[], task_ids=[], used=["lead", (name + " | lead agent").casefold()], history=[])
+
+
+def bind(state, thread_id, launcher=None):
+    require(not state.get("thread_id"), "This project already has a Lead thread")
+    if state.get("launcher_id"):
+        require(not launcher or launcher == state["launcher_id"], "Wrong launcher")
+        launcher = state["launcher_id"]
+    require(launcher and launcher.strip(), "Provide the original --launcher-id for this older project")
+    launcher = launcher.strip()
+    fresh(state, dict(launcher=launcher, thread=thread_id), "launcher", "thread")
+    state.update(launcher_id=launcher, thread_id=thread_id)
+    if state["phase"] == "launching":
+        state["phase"] = "planning"
+    return dict(op="bind", launcher_id=launcher, thread_id=thread_id)
+
+
+def consistent(obj, key, value):
+    require(obj.setdefault(key, value) == value, "Conflicting checkpoint field: " + key)
+
+
+def is_pass(text, role=""):
+    prefix = {"worker": r"(?:(?:Independent )?worker )?", "soft": r"(?:Soft )?", "": ""}[role]
+    return isinstance(text, str) and re.match(prefix + r"PASS\b", text, re.I)
+
+
+def check_receipts(state):
+    """Validate the original handoff evidence, including after a format upgrade."""
+    build, reply = state["build"], state["approval"]
+    revision = string(build, "sha256")
+    require(re.fullmatch("[0-9a-f]{64}", revision) and reply.get("sha256") == revision,
+            "Build and approval digests must match")
+    require(string(reply, "thread") == string(state, "thread_id"), "Wrong approval thread")
+    phase = state.get("previous") if state["phase"] == "paused" else state["phase"]
+    status = {"awaiting_approval": "pending", "approved": "approved"}.get(phase)
+    require(status and reply.get("status") == status, "Inconsistent approval status")
+    if status == "approved":
+        string(reply, "at")
+        string(reply, "user_ref" if "user_ref" in reply else "message")
+    else:
+        require(not any(reply.get(k) for k in ("at", "message", "user_ref")),
+                "Pending checkpoint already contains a reply")
+    string(build, "file")
+    evidence = build.get("evidence")
+    require(isinstance(evidence, list) and evidence and
+            all(isinstance(e, str) and e.strip() for e in evidence) and
+            all(is_pass(build.get(k)) for k in ("lead", "independent", "soft")),
+            "Missing passing build evidence")
+    for task in state["tasks"].values():
+        if task["phase"] == "retired":
+            continue
+        notes = task.get("evidence")
+        require(isinstance(notes, list) and notes and is_pass(notes[-1], "soft"),
+                "Missing passing review evidence")
+        if len(notes) >= 2:
+            require(is_pass(notes[-2], "worker"), "Missing worker evidence")
+        if task["integration"]:
+            require(len(notes) >= 2 and revision in notes[-2] and task["finding"] == notes[-1],
+                    "Missing integration and review receipts for this build")
+
+
+def migrate_receipts(state):
+    """Preserve shared evidence without inventing individual test results."""
+    thread = string(state, "leadThread")
+    revision = string(state["build"], "sha256")
+    consistent(state, "thread_id", thread)
+    consistent(state, "revision", revision)
+    consistent(state["build"], "revision", revision)
+    state["build"]["legacy_receipts"] = True
+    for task in state["tasks"].values():
+        if task["phase"] == "retired":
+            continue
+        require(task["phase"] in ("pass", "passed"), "Unfinished task in handoff")
+        task["phase"] = "passed"
+        if task["integration"]:
+            notes = task.get("evidence")
+            require(isinstance(notes, list) and notes, "Missing integration receipts")
+            consistent(task, "revision", revision)
+            consistent(task, "finding", notes[-1])
+    shared = "Shared legacy verification for " + revision + " (build.evidence)"
+    state.setdefault("checks", {goal: shared for goal in state["goals"]})
+    state["used"].append(thread.casefold())
+    state.pop("leadThread")
+    for key in ("next", "nextWake"):
+        state.pop(key, None)
+
+
+def check_candidate(state):
+    revision = string(state, "revision")
+    build = state["build"]
+    goals, checks = state["goals"], state["checks"]
+    require(isinstance(goals, dict) and "overall" in goals and len(goals) >= 2 and
+            isinstance(checks, dict) and checks.keys() == goals.keys(), "Missing checks for planned goals")
+    for goal in goals:
+        string(goals, goal)
+        string(checks, goal)
+    require(string(build, "revision") == revision and build.get("evidence"), "Unverified or conflicting build")
+    tasks = [t for t in state["tasks"].values() if t["phase"] != "retired"]
+    integrations = [t for t in tasks if t["integration"]]
+    require(len(tasks) > 1 and len(integrations) == 1 and all(t["phase"] == "passed" for t in tasks),
+            "Expected passed components and one passed integration")
+    test = integrations[0]
+    require(string(test, "revision") == revision and test.get("evidence") and string(test, "finding"),
+            "Missing integration evidence for this revision")
+    roles = [string(t, role).strip().casefold() for t in tasks
+             for role in ("worker", "soft", "hard") if role != "hard" or role in t]
+    reserved = {"lead", string(state, "lead").strip().casefold()}
+    reserved.update(state[k].strip().casefold() for k in ("launcher_id", "thread_id") if state.get(k))
+    require(len(roles) == len(set(roles)) and reserved.isdisjoint(roles),
+            "Expected independent worker and reviewer IDs")
+    if build.get("legacy_receipts"):
+        require(string(build, "sha256") == revision, "Conflicting legacy digest")
+        check_receipts(state)
+    elif state["phase"] == "approved":
+        string(state["approval"], "user_ref")
+    else:
+        require("approval" not in state, "Unexpected approval on a pending candidate")
+    if "approval" in state:
+        reply = state["approval"]
+        require(reply.get("revision", revision) == revision and
+                reply.get("cycle", state["cycle"]) == state["cycle"] and
+                reply.get("thread", state.get("thread_id")) == state.get("thread_id"),
+                "Approval receipt does not match the candidate")
+
+
+def load_checkpoint(raw):
+    state = json.loads(raw.decode("utf-8-sig"))
+    require(isinstance(state, dict) and state.get("schema_version", 1) in (1, 2),
+            "Unrecognized checkpoint schema")
+    for key, minimum in (("cycle", 1), ("version", 0)):
+        require(type(state.get(key)) is int and state[key] >= minimum, "Invalid " + key)
+    require(isinstance(state.get("tasks"), dict) and
+            all(isinstance(state.get(k), list) for k in ("history", "decisions", "feedback", "used", "task_ids")),
+            "Incomplete checkpoint")
+    legacy = state.get("schema_version", 1) == 1
+    if legacy:
+        if "leadThread" in state or "sha256" in state.get("build", {}):
+            require(state["phase"] in ("awaiting_approval", "approved"), "Unsupported legacy handoff phase")
+            migrate_receipts(state)
+        state["schema_version"] = 2
+    if state.get("launcher_id") and state.get("thread_id"):
+        require(string(state, "launcher_id").strip().casefold() != string(state, "thread_id").strip().casefold(),
+                "The Lead needs a different thread from the launcher")
+    if state["phase"] in ("awaiting_approval", "approved") or state.get("previous") == "awaiting_approval":
+        check_candidate(state)
+    return state, legacy
+
+
+def verify_file(folder, build):
+    if "sha256" not in build and "file" not in build:
+        return
+    require(re.fullmatch("[0-9a-f]{64}", string(build, "sha256")), "Invalid SHA-256 digest")
+    artifact = Path(string(build, "file"))
+    require(not artifact.is_absolute(), "Give a project-relative artifact path")
+    path = (folder / artifact).resolve()
+    require(path.is_relative_to(folder.resolve()) and path.is_file(), "Missing local build for approval")
+    digest = hashlib.sha256()
+    with path.open("rb") as f:
+        for block in iter(lambda: f.read(1024 * 1024), b""):
+            digest.update(block)
+    require(digest.hexdigest() == build["sha256"], "The build changed since verification")
+
+
+def withdraw(state):
+    state.update(tasks={}, phase="planning")
+    for key in ("revision", "checks", "build", "approval"):
+        state.pop(key, None)
 
 
 def apply(state, event, at):
@@ -73,25 +247,26 @@ def apply(state, event, at):
         state["decisions"].append(dict(record, cycle=state["cycle"]))
         return
     if op == "replan" and phase in ("working", "awaiting_approval"):
-        state.update(tasks={}, phase="planning", change=string(event, "reason"))
+        state["change"] = string(event, "reason")
+        withdraw(state)
         if phase == "awaiting_approval":
             state["cycle"] += 1
-        for key in ("revision", "checks", "build"):
-            state.pop(key, None)
         return
     if phase == "awaiting_approval":
         require(op in ("approve", "reject"), "Awaiting explicit user feedback")
         require(string(event, "revision") == state["revision"]
                 and type(event.get("cycle")) is int and event["cycle"] == state["cycle"], "Wrong revision or cycle")
-        reply = fields(event, "user_ref")
+        reply = fields(event, "user_ref", "revision")
         if op == "approve":
-            state.update(phase="approved", approval=reply)
+            receipt = state.setdefault("approval", {})
+            receipt.update(reply, status="approved", cycle=state["cycle"], at=at.isoformat(),
+                           thread=state["thread_id"])
+            state["phase"] = "approved"
             return
         state["feedback"].append(dict(reply, cycle=state["cycle"],
                                       feedback=event.get("feedback", "")))
-        state.update(cycle=state["cycle"] + 1, phase="planning", tasks={})
-        for key in ("revision", "checks", "build"):
-            state.pop(key)
+        state["cycle"] += 1
+        withdraw(state)
         return
     if op == "plan":
         require(phase == "planning", "Use replan to reopen an active plan")
@@ -110,6 +285,8 @@ def apply(state, event, at):
         require(parts and all(t["phase"] == "passed" for t in parts.values()),
                 "All component tasks must pass before assembly")
         state["build"] = fields(event, "revision", "evidence")
+        if "file" in event or "sha256" in event:
+            state["build"].update(fields(event, "file", "sha256"))
         state["tasks"] = parts
         return
     key = string(event, "id")
@@ -182,7 +359,9 @@ def apply(state, event, at):
 def summary(state):
     visible = {k: v for k, v in state.items() if k not in ("used", "task_ids", "history")}
     visible["next_wake_utc"] = None
-    if state["phase"] == "working":
+    if not state.get("thread_id"):
+        visible["next_action"] = "Bind the verified Lead thread before any work"
+    elif state["phase"] == "working":
         tasks = list(state["tasks"].values())
         due = [t["eta"] for t in tasks if t["eta"]]
         if any(t["phase"] == "lead" for t in tasks):
@@ -210,20 +389,85 @@ def save(path, state):
         temp.unlink(missing_ok=True)
 
 
+def read_events(source):
+    raw = source.read_bytes() if source else sys.stdin.buffer.read()
+    batch = json.loads(raw.decode("utf-8-sig"))
+    if not isinstance(batch, list):
+        batch = [batch]
+    require(batch, "Empty batch")
+    if len(batch) > 1:
+        require(not any(isinstance(e, dict) and e.get("op") in ("approve", "reject")
+                        for e in batch), "Record the user reply as a separate event")
+    return batch
+
+
+def backup_original(path, raw, version):
+    backup = path.with_name(f"state.v{version}.bak")
+    if backup.exists():
+        require(backup.read_bytes() == raw, "Conflicting backup. Inspect " + str(backup))
+        return
+    with backup.open("xb") as f:
+        f.write(raw)
+        f.flush()
+        os.fsync(f.fileno())
+
+
+def update(path, args):
+    batch = read_events(args.file) if args.cmd == "apply" else []
+    thread = actor(args.thread_id)
+    lock = path.with_suffix(".lock")
+    lock.open("x").close()
+    try:
+        raw = path.read_bytes()
+        state, legacy = load_checkpoint(raw)
+        require(state["version"] == args.version, "Stale version. Run show first.")
+        at = now()
+        if args.cmd == "bind":
+            batch = [bind(state, thread, args.launcher_id)]
+        else:
+            require(state.get("thread_id"), "Bind the verified Lead thread before any work")
+            require(thread == state["thread_id"], "Only the bound Lead thread can update this project")
+            if args.cmd == "migrate" and not legacy:
+                return state
+            for event in batch:
+                apply(state, event, at)
+                if event["op"] in ("build", "approve"):
+                    verify_file(path.parent.parent, state["build"])
+        if state["phase"] in ("awaiting_approval", "approved"):
+            check_candidate(state)
+        if legacy:
+            backup_original(path, raw, state["version"])
+            batch.insert(0, dict(op="migrate", schema_version=2))
+        state["version"] += 1
+        state["history"].append(dict(at=at.isoformat(), events=batch))
+        save(path, state)
+        return state
+    finally:
+        lock.unlink()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="cmd", required=True)
-    init = commands.add_parser("init", help="Create a new project under an existing parent")
+    init = commands.add_parser("init", help="Reserve a new project from the launching thread")
     for arg in ("parent", "name", "baseline"):
         init.add_argument(arg)
-    commands.add_parser("show").add_argument("project")
-    update = commands.add_parser("apply", help="Read one JSON event or an array from stdin or --file")
-    update.add_argument("project")
-    update.add_argument("version", type=int)
-    update.add_argument("--file", type=Path)
+    init.add_argument("--launcher-id", help="Original thread when CODEX_THREAD_ID is unavailable")
+    commands.add_parser("show", help="Read a checkpoint without writing").add_argument("project")
+    for name, help_text in (("bind", "Register the new Lead thread once"),
+                            ("migrate", "Back up and upgrade a legacy checkpoint"),
+                            ("apply", "Read one JSON event or an array from stdin or --file")):
+        command = commands.add_parser(name, help=help_text)
+        command.add_argument("project")
+        command.add_argument("version", type=int)
+        command.add_argument("--thread-id", help="Current thread when CODEX_THREAD_ID is unavailable")
+        if name == "bind":
+            command.add_argument("--launcher-id", help="Verified launcher for older unbound projects")
+        if name == "apply":
+            command.add_argument("--file", type=Path)
     args = parser.parse_args()
     if args.cmd == "init":
-        state = create(args.name, args.baseline)
+        state = create(args.name, args.baseline, actor(args.launcher_id))
         folder = Path(args.parent) / args.name
         folder.mkdir()
         path = folder / ".genstack" / "state.json"
@@ -232,35 +476,12 @@ def main():
     else:
         folder = Path(args.project)
         path = folder / ".genstack" / "state.json"
-        if args.cmd == "show":
-            state = json.loads(path.read_text(encoding="utf-8"))
-        else:
-            raw = args.file.read_bytes() if args.file else sys.stdin.buffer.read()
-            batch = json.loads(raw.decode("utf-8-sig"))
-            if not isinstance(batch, list):
-                batch = [batch]
-            require(batch, "Empty batch")
-            if len(batch) > 1:
-                require(not any(isinstance(e, dict) and e.get("op") in ("approve", "reject")
-                                for e in batch), "Record the user reply as a separate event")
-            lock = path.with_suffix(".lock")
-            lock.open("x").close()
-            try:
-                state = json.loads(path.read_text(encoding="utf-8"))
-                require(state["version"] == args.version, "Stale version. Run show first.")
-                at = now()
-                for event in batch:
-                    apply(state, event, at)
-                state["version"] += 1
-                state["history"].append(dict(at=at.isoformat(), events=batch))
-                save(path, state)
-            finally:
-                lock.unlink()
+        state = load_checkpoint(path.read_bytes())[0] if args.cmd == "show" else update(path, args)
     print(json.dumps(dict(summary(state), project=str(folder.resolve())), indent=2))
 
 
 if __name__ == "__main__":
     try:
         main()
-    except (OSError, ValueError, KeyError, TypeError, OverflowError) as error:
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, OverflowError) as error:
         sys.exit(f"GenStack: {error}")

@@ -5,7 +5,7 @@ Start with a small example of the behavior you want to change. Include the targe
 ## Make a change
 
 - Edit [the skill](genstack/SKILL.md) for changes to the workflow. Keep the portable instructions self-contained above the optional host section.
-- Edit [the SVG](docs/genstack.svg) and [Mermaid source](docs/workflow.md) together when routing changes. The build creates the inverse diagram from the black and white SVG.
+- When routing changes, update the [README diagram](docs/workflow.svg), [Mermaid source](docs/workflow.md) and [square diagram](docs/genstack.svg) together. The build creates the inverse version of the square diagram.
 - Edit [the page template](tools/builder.template.html) for the local prompt builder. Keep it usable offline.
 - For ledger changes, include a reproducible regression test and update [the event reference](genstack/references/ledger.md).
 

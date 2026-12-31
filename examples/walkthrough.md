@@ -4,15 +4,19 @@ This simulated run shows how GenStack handles an uncertain review. The ledger re
 
 ## Replay the ledger
 
-Run these commands once from the repository root with Python 3.9 or later. Use a fresh directory name in all three commands if `CsvDemo` already exists.
+From the repository root, run the [offline replay](replay.py) with Python 3.9 or later. It needs only the standard library.
 
 ```sh
-python genstack/scripts/genstack.py init . CsvDemo "Build a Python CLI that reads small UTF-8 CSV files from stdin and writes the header and first copy of each distinct data row to stdout in input order."
-python genstack/scripts/genstack.py apply CsvDemo 0 --file examples/events.json
-python genstack/scripts/genstack.py show CsvDemo
+python examples/replay.py
 ```
 
-The whole [batch](events.json) advances the ledger from version `0` to `1`. Look for `phase` set to `awaiting_approval`, `revision` set to `csv-v1` and `next_wake_utc` set to `null`.
+The script gives its subprocesses two simulated thread IDs. In a live project, the launcher and the new Lead each run their own commands from separate threads.
+
+1. The launcher runs `init` to create `CsvDemo` in phase `launching` at version `0`.
+2. The Lead runs `bind` to claim the project and begin planning at version `1`.
+3. The same Lead runs `apply` with the [event batch](events.json), advancing the ledger to version `2`.
+
+Look for `phase` set to `awaiting_approval`, `revision` set to `csv-v1` and `next_wake_utc` set to `null` in the printed JSON. The script removes the temporary project automatically, so you can rerun the example.
 
 ## Follow the review
 

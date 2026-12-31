@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 1200 1200" role="img" aria-labelledby="gs-title gs-detail">
   <title id="gs-title">GenStack</title>
-  <desc id="gs-detail">The Max Lead plans from the target. Each new task gets a High worker and Light Soft auditor. Uncertain audits go to a fresh High Hard auditor, then to the Lead to continue or replace the pair. Failed work returns for repair. Once all parts pass, the Lead assembles and builds the whole deliverable. A fresh pair tests it end to end. Only the user can approve. Revisions restart the loop.</desc>
+  <desc id="gs-detail">The Max Lead plans in a new thread and dispatches a swarm of task pairs. Each new task gets a High worker and Light Soft auditor. Uncertain audits go to a fresh High Hard auditor, then to the Lead to continue or replace the pair. Failed work returns for repair. Once all parts pass, the Lead assembles and builds the whole deliverable. A fresh pair tests it end to end. Only the user can approve. Revisions restart the loop.</desc>
   <defs>
     <style>
       text { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 28px; fill: #000; letter-spacing: -.6px }

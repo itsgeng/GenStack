@@ -4,6 +4,7 @@ Run with Python 3.9+ from a writable checkout. GENSTACK_SCRIPT can point to
 an alternate ledger script. No live agents or external services are used.
 """
 from datetime import datetime, timezone
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -15,6 +16,8 @@ import unittest
 TEST_DIR = Path(__file__).resolve().parent
 DEFAULT_SCRIPT = TEST_DIR.parent / "genstack" / "scripts" / "genstack.py"
 CLI = Path(os.environ.get("GENSTACK_SCRIPT", DEFAULT_SCRIPT)).resolve()
+LAUNCHER = "fixture-launcher"
+LEAD = "fixture-lead"
 TARGET = "Render a local cue list.\nKeep all case and punctuation."
 PLAN = dict(op="plan", roadmap="parse, render, integrate",
             goals={"overall": "consistent cue list", "parser": "preserve spelling"})
@@ -54,20 +57,23 @@ def successful_cycle(prefix="", version="v1"):
             review(verify, version=version, checks=CHECKS)]
 
 
-class Ledger(unittest.TestCase):
+class LedgerFixture(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(prefix="genstack-test-", dir=str(TEST_DIR))
         self.addCleanup(self.tmp.cleanup)
         self.parent = Path(self.tmp.name)
         self.project = self.parent / "Cue List"
         self.file = self.project / ".genstack" / "state.json"
-        self.state = self.run_cli("init", self.parent, self.project.name, TARGET)
+        self.state = self.run_cli("init", self.parent, self.project.name, TARGET, actor=LAUNCHER)
 
-    def run_cli(self, *args, raw=None, fail=False):
+    def run_cli(self, *args, raw=None, fail=False, actor=LEAD):
+        env = dict(os.environ, TMP=str(self.parent), TEMP=str(self.parent), PYTHONUTF8="1")
+        if actor is None:
+            env.pop("CODEX_THREAD_ID", None)
+        else:
+            env["CODEX_THREAD_ID"] = actor
         result = subprocess.run([sys.executable, "-B", str(CLI), *map(str, args)],
-                                cwd=self.parent, input=raw, capture_output=True, timeout=10,
-                                env=dict(os.environ, TMP=str(self.parent), TEMP=str(self.parent),
-                                         PYTHONUTF8="1"))
+                                cwd=self.parent, input=raw, capture_output=True, timeout=10, env=env)
         if fail:
             self.assertNotEqual(result.returncode, 0, f"Accepted {args} {raw!r}")
             self.assertTrue(result.stderr)
@@ -76,7 +82,7 @@ class Ledger(unittest.TestCase):
         self.assertEqual(result.returncode, 0, f"{args}: {result.stderr!r}")
         return json.loads(result.stdout)
 
-    def change(self, *events, fail=False, version=None, use_file=False):
+    def change(self, *events, fail=False, version=None, use_file=False, actor=LEAD):
         if version is None:
             version = self.state["version"]
         raw = json.dumps(events[0] if len(events) == 1 else events).encode()
@@ -87,30 +93,79 @@ class Ledger(unittest.TestCase):
             args.extend(["--file", path])
             raw = None
         previous = self.file.read_bytes()
-        state = self.run_cli(*args, raw=raw, fail=fail)
+        state = self.run_cli(*args, raw=raw, fail=fail, actor=actor)
         if fail:
             self.assertEqual(self.file.read_bytes(), previous)
         else:
             self.assertEqual(state["version"], version + 1)
+            self.assertEqual((state["launcher_id"], state["thread_id"]), (LAUNCHER, LEAD))
             self.state = state
             return state
 
-    def task(self, task="A"):
-        return self.state["tasks"][task]
 
+class Launch(LedgerFixture):
     def test_project_creation_replay_and_collisions(self):
         s = self.state
         self.assertEqual((s["baseline"], s["lead"], s["version"], s["cycle"]),
                          (TARGET, "Cue List | Lead Agent", 0, 1))
-        self.assertEqual(s["phase"], "planning")
+        self.assertEqual((s["phase"], s["launcher_id"], s["thread_id"]),
+                         ("launching", LAUNCHER, None))
         original = self.file.read_bytes()
         for name, target in [("Cue List", "other"), ("CON.txt", TARGET),
                              ("bad/folder", TARGET), ("blank", " "),
                              ("placeholder", "[Target Baseline]")]:
             self.run_cli("init", self.parent, name, target, fail=True)
         self.assertEqual(self.file.read_bytes(), original)
-        self.assertEqual(self.run_cli("show", self.project), s)
+        self.assertEqual(self.run_cli("show", self.project, actor=None), s)
+        self.assertEqual(self.file.read_bytes(), original)
         self.assertEqual(list(self.parent.iterdir()), [self.project])
+
+    def test_bind_requires_a_distinct_thread_and_current_version(self):
+        self.change(PLAN, fail=True)
+        self.change(DECISION, actor=LAUNCHER, fail=True)
+        original = self.file.read_bytes()
+        for actor, version in ((None, 0), (LAUNCHER, 0), (LAUNCHER.upper(), 0), (LEAD, 1)):
+            self.run_cli("bind", self.project, version, actor=actor, fail=True)
+            self.assertEqual(self.file.read_bytes(), original)
+        s = self.run_cli("bind", self.project, 0)
+        self.assertEqual((s["phase"], s["version"], s["launcher_id"], s["thread_id"]),
+                         ("planning", 1, LAUNCHER, LEAD))
+        bound = self.file.read_bytes()
+        for actor in (LEAD, "another-thread"):
+            self.run_cli("bind", self.project, 1, actor=actor, fail=True)
+            self.assertEqual(self.file.read_bytes(), bound)
+        self.assertEqual(self.run_cli("show", self.project, actor=LAUNCHER), s)
+
+    def test_explicit_ids_only_supply_missing_thread_identity(self):
+        init = ("init", self.parent, "Fallback", TARGET)
+        self.run_cli(*init, actor=None, fail=True)
+        self.run_cli(*init, "--launcher-id", LAUNCHER, actor="other", fail=True)
+        s = self.run_cli(*init, "--launcher-id", LAUNCHER, actor=None)
+        self.assertEqual(s["launcher_id"], LAUNCHER)
+        project = self.parent / "Fallback"
+        self.run_cli("bind", project, 0, "--thread-id", LEAD, actor=LAUNCHER, fail=True)
+        s = self.run_cli("bind", project, 0, "--thread-id", LEAD, actor=None)
+        self.assertEqual(s["thread_id"], LEAD)
+        args = ("apply", project, 1, "--thread-id", LEAD)
+        raw = json.dumps(PLAN).encode()
+        self.run_cli(*args, raw=raw, actor="other", fail=True)
+        self.assertEqual(self.run_cli(*args, raw=raw, actor=None)["version"], 2)
+
+
+class Ledger(LedgerFixture):
+    def setUp(self):
+        super().setUp()
+        self.state = self.run_cli("bind", self.project, 0)
+
+    def task(self, task="A"):
+        return self.state["tasks"][task]
+
+    def test_only_bound_thread_can_apply(self):
+        for actor in (None, LAUNCHER, "another-thread"):
+            self.change(PLAN, actor=actor, fail=True)
+        self.change(PLAN, actor=LAUNCHER, use_file=True, fail=True)
+        self.change(PLAN, version=0, fail=True)
+        self.change(PLAN)
 
     def test_plan_precedes_work_and_agent_ids_are_unique(self):
         self.change(assign(), fail=True)
@@ -227,6 +282,31 @@ class Ledger(unittest.TestCase):
         self.change(review("I", version="release", checks=CHECKS))
         self.assertEqual(self.state["revision"], "release")
 
+    def test_local_build_requires_file_and_digest_together(self):
+        artifact = self.project / "cues.txt"
+        artifact.write_bytes(b"opening")
+        digest = hashlib.sha256(artifact.read_bytes()).hexdigest()
+        self.change(PLAN, assign(), submit(), review())
+        self.change(build(file=artifact.name), fail=True)
+        self.change(build(sha256=digest), fail=True)
+
+    def test_local_build_rechecks_the_file_at_approval(self):
+        artifact = self.project / "cues.txt"
+        content = b"opening"
+        artifact.write_bytes(content)
+        digest = hashlib.sha256(content).hexdigest()
+        events = successful_cycle()
+        assembly = next(event for event in events if event["op"] == "build")
+        assembly.update(file=artifact.name, sha256=digest)
+        self.change(*events)
+        saved = self.run_cli("show", self.project)["build"]
+        self.assertEqual((saved["revision"], saved.get("file"), saved.get("sha256")),
+                         ("v1", artifact.name, digest))
+        artifact.write_bytes(b"edited")
+        self.change(sign(), fail=True)
+        artifact.write_bytes(content)
+        self.assertEqual(self.change(sign())["phase"], "approved")
+
     def test_new_build_retires_active_integration(self):
         self.change(*successful_cycle()[:-1])
         self.change(build("v2"))
@@ -242,9 +322,18 @@ class Ledger(unittest.TestCase):
         self.change(PLAN)
         self.change(dict(assign(), worker="lead"), fail=True)
         self.change(dict(assign(), soft="Lead"), fail=True)
+        for actor in (LAUNCHER, LEAD):
+            self.change(dict(assign(), worker=actor), fail=True)
+            self.change(dict(assign(), soft=actor.upper()), fail=True)
+            self.change(assign(), submit(), review(verdict="UNDECIDED", hard=actor, eta_s=5),
+                        fail=True)
 
     def test_replan_invalidates_active_results(self):
-        self.change(*successful_cycle()[:-1], dict(op="replan", reason="new constraint"))
+        self.change(*successful_cycle()[:-1])
+        replan = dict(op="replan", reason="new constraint")
+        self.change(replan, actor=LAUNCHER, fail=True)
+        self.change(replan)
+        self.change(PLAN, actor="another-thread", fail=True)
         self.assertNotIn("build", self.state)
         self.assertEqual(self.state["tasks"], {})
         self.change(PLAN)
@@ -257,7 +346,10 @@ class Ledger(unittest.TestCase):
         self.change(DECISION, *successful_cycle())
         self.change(sign(user_ref=" "), fail=True)
         self.change(sign(version="wrong"), fail=True)
-        self.change(sign("reject", feedback="revise layout"))
+        rejection = sign("reject", feedback="revise layout")
+        self.change(rejection, actor="another-thread", fail=True)
+        self.change(rejection)
+        self.change(PLAN, actor=LAUNCHER, fail=True)
         self.assertEqual(self.state["baseline"], TARGET)
         self.assertEqual(self.state["feedback"][0]["feedback"], "revise layout")
         self.assertEqual((self.state["phase"], self.state["cycle"]), ("planning", 2))
@@ -282,7 +374,7 @@ class Ledger(unittest.TestCase):
         for item in ([], None, "unknown", {}, dict(op="none"), dict(assign("B"), eta_s=0),
                      dict(assign("B"), eta_s=True), dict(assign("B"), eta_s=-1)):
             self.change(item, fail=True)
-        self.run_cli("apply", self.project, 1, raw=b"{", fail=True)
+        self.run_cli("apply", self.project, self.state["version"], raw=b"{", fail=True)
         self.assertEqual(self.run_cli("show", self.project), self.state)
         self.change(submit(), review())
 

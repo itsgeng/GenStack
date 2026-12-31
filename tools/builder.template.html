@@ -110,9 +110,9 @@
     </section>
     <details>
       <summary>How it works</summary>
-      <p>The Lead gives each task to a worker and a reviewer. If a review is inconclusive, a new reviewer checks it. The Lead resolves any remaining uncertainty.</p>
+      <p>Each project starts in a new Lead thread. Every task gets a worker and a reviewer. If a review is inconclusive, a new reviewer checks it. The Lead resolves any remaining uncertainty.</p>
       <p>The Lead assembles and builds the finished result. After independent checks, you get the work, evidence and design alternatives for approval.</p>
-      <p>Agents, reasoning levels and wake-ups depend on the host. A chat without these tools can work in separate passes and describe its limits.</p>
+      <p>Your host controls threads, agents and wake-ups. If it cannot open the Lead thread, take the handoff to a fresh chat.</p>
     </details>
   </article>
   <section id="thumbnail" aria-label="Workflow diagram">
@@ -144,7 +144,7 @@ function render() {
   const command = keyword + ' ' + (baseline || '[Target Baseline]');
   el('shortMode').setAttribute('aria-pressed', String(!full));
   el('longMode').setAttribute('aria-pressed', String(full));
-  el('usage').textContent = full ? 'Paste the full prompt into a new chat.' : 'Paste into a chat with GenStack installed.';
+  el('usage').textContent = full ? 'Paste into a chat to launch a new Lead thread.' : 'Paste into a chat with GenStack installed.';
   result.classList.toggle('full',full);
   result.value = full ? el('instructions').value.trim() + '\n\n---\n\n' + command : command;
   result.scrollTop = 0;

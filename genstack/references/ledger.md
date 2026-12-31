@@ -1,16 +1,26 @@
 # Local project ledger
 
-Use this optional helper for durable handoffs. Python 3.9 or later suffices. It stores a local checkpoint, validates transitions and computes the earliest ETA. The host still runs the models, tests, builds and timers. The Lead verifies the origin of every result and user reply. The ledger trusts the supplied IDs, observations and references.
+Use Python 3.9+ in a writable local workspace. The ledger records the thread binding, validates transitions and computes the earliest ETA. The host opens threads and runs agents, builds, tests and timers. The launcher and Lead must verify actual thread metadata and the origin of replies. The CLI compares identities supplied by the host. It cannot independently authenticate them.
 
-## Commands
+## Reserve and bind once
 
-Run from a separate writable workspace. Replace `/path/to/skill` with the installed skill folder. Create a new project once.
+In the **requesting thread**, reserve the project. Replace `/path/to/skill` with the installed folder. Run from an existing parent directory.
 
 ```sh
 python /path/to/skill/scripts/genstack.py init . "Audio Trimmer" "Build a web app that lets me trim audio on a waveform, preview the clip, and export it as a WAV."
-python /path/to/skill/scripts/genstack.py show "Audio Trimmer"
-python /path/to/skill/scripts/genstack.py apply "Audio Trimmer" 0 --file events.json
 ```
+
+This records the requester as `launcher_id` at version `0`. The `launching` phase accepts no work. Open the [new visible Lead thread](codex.md) and include the absolute project path in its handoff. After verifying the new thread, run these commands **inside the Lead thread** from the same parent.
+
+```sh
+python /path/to/skill/scripts/genstack.py show "Audio Trimmer"
+python /path/to/skill/scripts/genstack.py bind "Audio Trimmer" 0
+python /path/to/skill/scripts/genstack.py apply "Audio Trimmer" 1 --file events.json
+```
+
+`bind` stores the new `thread_id` and opens planning. Binding the launcher, rebinding a project or writing from another thread fails. The CLI reads `CODEX_THREAD_ID`. Only if the host omits it, pass the verified ID via `--launcher-id` to `init` and `--thread-id` to subsequent writes. Never set a fabricated identity. Use `show` for read-only inspection from either thread.
+
+## Record work
 
 `events.json` is one UTF-8 JSON object or a list of events. Omit `--file` to pipe JSON to stdin. The number after the project is the latest `version` from `show`. Each successful batch increments it once. A collision, stale version or invalid event leaves the existing checkpoint intact. Resume with `show` rather than reinitializing.
 
@@ -35,7 +45,7 @@ Only the Lead writes. Use unique task IDs and fresh, distinct role IDs across th
 | replace | Same fields plus fresh `worker` and `soft`. Stop the prior writer first. |
 | eta | `id`, `attempt`, `eta_s`. Use positive whole seconds remaining for the next actor. |
 | decision | `question`, `choice`, `alternatives`, `why` as text. Include trade-offs and evidence. |
-| build | After all component passes, record `by` equal to `lead`, `revision` and `evidence` of actual assembly and a user workflow check. Rebuilding discards any active integration assignment. |
+| build | After all component passes, record `by` equal to `lead`, `revision` and `evidence` of actual assembly and a user workflow check. For a local artifact supply both project-relative `file` and lowercase `sha256`. The CLI checks the bytes at build and again at approval. Rebuilding discards any active integration assignment. |
 | integrate | Same fields as assign. A new pair tests the exact Lead revision. |
 | replan | `reason`. Stop outdated assignments first. Clears active tasks and build, keeps history and decisions. A newly discovered defect while waiting for approval also starts a new cycle and withdraws the prior candidate. Replan from the preserved baseline and changes. |
 | pause / resume | Pause takes `reason`. Resume restores the previous phase. Reconcile estimates before waiting again. |
@@ -46,4 +56,18 @@ Only the Lead writes. Use unique task IDs and fresh, distinct role IDs across th
 - Soft `UNDECIDED` needs a fresh `hard` ID and `eta_s`. Hard `UNDECIDED` calls for immediate Lead action.
 - `next_wake_utc` is a deadline, never a receipt. Check `next_action` and `phase` first. A past deadline calls for reconciliation now.
 
-Keep `.genstack/state.json` private. It contains the original target, decisions, feedback and history. The printed summary also contains the baseline, project path, evidence and feedback. Redact it before sharing. After an interrupted write, confirm no writer remains and preserve any temporary files before moving a stale `state.lock` or `state.tmp` aside.
+## Approval and older checkpoints
+
+Read `show` after the integration PASS. Before presenting the candidate, compare `thread_id`, `revision`, `build.revision`, `checks` and the actual artifact with the integration evidence. Record the user's reply in a separate `apply` using the latest version. Copy the cycle and revision exactly. Replace the example reference with the actual reply reference.
+
+```json
+{"op":"reject","cycle":1,"revision":"audio-v1","user_ref":"reply-42","feedback":"Keep the selection when zooming."}
+```
+
+Use `approve` only for an explicit approval. Verify `show` reports `approved`. A rejection clears the candidate and increments the cycle. Keep the bound thread, baseline, feedback, decisions and history. Rebuild and repeat independent review before asking again.
+
+- **Older SHA-256 handoffs.** `show` reads compatible pending and closed records without writing. It matches the Lead, approval digest, build and integration receipts. The digest becomes the revision. Shared evidence stays labeled as shared. Inspect it against each goal before accepting sign-off. The CLI also rehashes the local file before a new approval. A changed file requires a fresh build and review.
+- **Older unbound ledgers.** Verify the original launcher and a distinct visible Lead before running `bind PROJECT VERSION --launcher-id ORIGINAL_ID` from that Lead. Never initialize over an existing project.
+- **Upgrade.** A successful first write backs up the original bytes in `.genstack/state.v<VERSION>.bak`. To upgrade separately, use `migrate PROJECT VERSION` from the verified Lead, then read `show` for the new version. A current checkpoint needs no migration. If receipts conflict or evidence is missing, preserve the original, recover verifiable records or rerun the affected checks. Never fill gaps with a guessed approval.
+
+Keep the entire `.genstack/` directory private. It contains the original target, decisions, feedback and history. The printed summary also contains the baseline, project path, evidence and feedback. Redact it before sharing. After an interrupted write, confirm no writer remains and preserve any temporary files before moving a stale `state.lock` or `state.tmp` aside.

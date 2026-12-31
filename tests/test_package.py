@@ -1,6 +1,7 @@
 """Check the artifacts people download using only the Python standard library."""
 from html.parser import HTMLParser
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -54,6 +55,22 @@ class Package(unittest.TestCase):
             self.assertTrue(diagram.find("{*}desc").text)
             self.assertEqual(list(diagram.iter("{http://www.w3.org/2000/svg}script")), [])
 
+    def test_readme_swarm_has_its_own_row_and_three_review_pairs(self):
+        self.assertIn('src="docs/workflow.svg"', (ROOT / "README.md").read_text(encoding="utf-8"))
+        diagram = ET.parse(ROOT / "docs/workflow.svg").getroot()
+        self.assertTrue(diagram.find("{*}desc").text)
+        self.assertFalse(list(diagram.iter("{http://www.w3.org/2000/svg}script")))
+        labels = {t.text: (int(t.get("x")), int(t.get("y"))) for t in diagram.findall(".//{*}text")}
+        mermaid = (ROOT / "docs/workflow.md").read_text(encoding="utf-8")
+        self.assertIn('swarm["Agent swarm"]', mermaid)
+        for i in (1, 2, 3):
+            worker, soft = f"Worker {i} · High", f"Soft audit {i} · Light"
+            self.assertIn(f'swarm --> W{i}["{worker}"]', mermaid)
+            self.assertIn(f'W{i} --> S{i}["{soft}"]', mermaid)
+            self.assertEqual(labels[worker][0], labels[soft][0])
+            self.assertGreaterEqual(labels[worker][1] - labels["Agent swarm"][1], 40)
+            self.assertGreaterEqual(labels[soft][1] - labels[worker][1], 40)
+
     def test_relative_paths(self):
         for doc in ROOT.rglob("*.md"):
             text = doc.read_text(encoding="utf-8")
@@ -65,16 +82,18 @@ class Package(unittest.TestCase):
 
     def test_example_stops_for_approval(self):
         with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as work:
-            command = [sys.executable, "-B", str(ROOT / "genstack/scripts/genstack.py")]
-            subprocess.run(command + ["init", work, "CsvDemo", "Test CSV filtering"],
-                           check=True, stdout=subprocess.PIPE)
-            result = subprocess.check_output(command + ["apply", str(Path(work) / "CsvDemo"),
-                                                        "0", "--file", str(ROOT / "examples/events.json")])
+            result = subprocess.check_output(
+                [sys.executable, "-B", str(ROOT / "examples/replay.py")], cwd=work, timeout=20,
+                env=dict(os.environ, CODEX_THREAD_ID="caller", TMPDIR=work, TEMP=work, TMP=work))
             state = json.loads(result)
+            self.assertEqual((state["launcher_id"], state["thread_id"]), ("demo-launcher", "demo-lead"))
+            self.assertEqual((state["version"], state["revision"]), (2, "csv-v1"))
             self.assertEqual(state["phase"], "awaiting_approval")
             self.assertEqual(state["build"]["revision"], state["revision"])
             self.assertIsNone(state["next_wake_utc"])
             self.assertTrue(state["decisions"])
+            self.assertFalse(Path(state["project"]).exists())
+            self.assertEqual(list(Path(work).iterdir()), [])
 
 
 if __name__ == "__main__":

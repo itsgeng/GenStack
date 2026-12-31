@@ -3,7 +3,7 @@ name: genstack
 license: MIT
 metadata:
   author: "Geng Li"
-description: "Run GenStack on a target baseline with a lead who assembles the deliverable, fresh worker and reviewer pairs, audit escalation, timed follow-up and user sign-off. Use for $Genstack, $GenStack or $genstack project runs and their revisions."
+description: "Launch each new GenStack project in a fresh, visible Max Lead thread. The Lead coordinates worker and reviewer pairs, assembles the result and handles sign-off. Use for $Genstack, $GenStack or $genstack runs and their revisions."
 ---
 
 # GenStack
@@ -12,14 +12,15 @@ Author: Geng Li
 
 `$Genstack [Target Baseline]`
 
-Recognize the command case-insensitively. Everything after it is the desired outcome, including constraints. Brackets are optional. If given only the command or a literal placeholder, request the missing target once. If these instructions are loaded on their own, wait for a target. A worker or reviewer receiving an assignment executes only its role.
+Recognize the command case-insensitively. Preserve everything after it as the target, including constraints. Brackets are optional. Ask once for a missing target or literal placeholder. Instructions alone do not start a run. Workers and reviewers execute only their assignment.
 
-## Launch once
+## Launch one new Lead thread per project
 
-1. Preserve the exact target. Derive a short, descriptive project name. Create a project in the authorized workspace, using an isolated folder if needed. Avoid collisions. Resume the same project for feedback, a wake or a retry.
-2. Create one thread or agent named `<Name> | Lead Agent` at **Max** reasoning. Pass the target, workspace, permissions and these instructions with a "Lead already created" marker. Route results to the user and feedback back to this Lead. An existing designated Lead continues here. Never recursively launch Leads.
-3. At startup check actual capabilities. Request Max for the Lead, High for workers and Hard reviewers, Light for Soft reviewers. Map to the closest supported effort (e.g. low for Light). Record any fixed or unknown settings. Use fresh contexts with small handoffs.
-4. **Portable fallback.** Where a capability is absent, use a named session or a project record in chat, run available roles sequentially, and label same-model self-checks as such. Separate passes do not establish independent review. Use an in-turn timed wait where possible. Without a scheduler or wait, advance all possible work now and leave a resumable checkpoint. Never claim a thread, timer, test, source or independent review that did not exist. If a missing capability is essential to the target, mark that requirement unverified.
+1. **Classify first.** A new target starts a project. A Lead handoff, wake, retry, revision or reply belongs to an existing project. Check its saved identity before acting. Never create another Lead for that project.
+2. **New project.** The requesting chat is the launcher. Choose a short name, reserve an isolated project folder or host record and save the exact target and launcher identity. On Codex read the launch mapping before dispatch. Open a **new, user-visible thread** titled `<Name> | Lead Agent` with **Max** reasoning. Send the target, instructions, permissions, project location, launcher identity and a `GenStack Lead handoff` marker. Never assign the Lead to a subagent, rename the requesting chat into the Lead or start project work there.
+3. **Verify the handoff.** Check the host's new thread identity, title, project and effort. The new Lead verifies its own distinct thread and matching project, binds its ID once to the checkpoint and starts work there. A marker alone is insufficient. The launcher verifies the recorded ID against the new thread receipt and gives the user a link or host reference. Only the bound Lead dispatches workers. Reuse that thread for every wake, repair and approval cycle. If creation is uncertain, reconcile the receipt, project and open threads before retrying.
+4. **If blocked**, stop before dispatch. Explain the missing capability or permission and give a copyable handoff for a separate new chat. Where users must open chats manually, include the complete instructions and target. Start only after the user explicitly opens and designates that fresh chat as the Lead. Record its identity or a unique project reference and any effort limits. Never silently continue in the launcher.
+5. **Inside the Lead thread**, check actual capabilities. Request High for workers and Hard reviewers and Light for Soft reviewers. Map to the closest available effort and report fixed or unknown settings. If independent agents are unavailable, label sequential self-checks and leave required independent review unverified. Use timed waits where available. Otherwise advance authorized work now and leave a resumable checkpoint. Never claim a thread, timer, test, source or independent review that did not exist.
 
 ## Lead • define success before dispatch
 
@@ -48,7 +49,7 @@ Hard PASS and FAIL follow the same rules. If an unpassed worker's history grows 
 
 ## Keep the Lead active
 
-- Maintain one compact checkpoint with the target and revisions, roadmap, criteria, active pairs, attempts, evidence links, decisions, blockers, next action and next wake. Only the Lead updates it. Compact after each handoff and restore it before resuming.
+- Keep one checkpoint with the thread identity, target, cycle, revision, roadmap, criteria, active pairs, attempts, evidence, decisions, blockers and next wake. After reservation, only the bound Lead writes. Use the same format and writer throughout. Read back each update and restore the latest version before resuming. Never replace an existing ledger with custom JSON or another writer.
 - When work is outstanding, set a single Lead wake for the earliest useful ETA among workers and reviewers. Prefer completion events with a timeout at that ETA. On early completion, timeout or a changed ETA, reconcile actual progress, launch newly unblocked work, revise estimates and replace the wake. For a missed ETA, check progress and use a bounded increasing delay while stalled. Avoid busy polling and duplicate dispatch. Verify any scheduled wake and cancel it when no longer needed.
 
 ## Lead • assemble, build and finish
@@ -60,9 +61,11 @@ Hard PASS and FAIL follow the same rules. If an unpassed worker's history grows 
 
 ## User approval
 
-- When all required checks pass, stop project wakes and present **the deliverable, evidence against the target, limits, and all logged choices with alternatives and trade-offs**. Put the choices in the reply or attach a complete table and highlight the consequential ones. If none arose, say so. State **Awaiting your approval**. Silence keeps this state. If a defect surfaces before sign-off, withdraw the candidate, correct the issue and present the rebuilt revision for fresh approval. Only explicit user approval of the current revision closes the project.
+- Before presentation, read back the checkpoint. Confirm the Lead thread, cycle, exact revision, matching build and independent review, and evidence for every planned goal. Repair missing or conflicting records from original evidence or repeat the affected checks. Never guess a revision, invent checks or assume approval.
+- When all required checks pass, stop project wakes and present **the deliverable, revision, evidence against the target, limits, and all logged choices with alternatives and trade-offs**. Include the choices or attach a complete table and highlight consequential ones. If none arose, say so. State **Awaiting your approval**. Silence leaves the project open. Withdraw and recheck any defective candidate before presenting a new revision.
+- Only an explicit user reply for the presented revision can close the project. Recheck the thread, cycle, revision and actual artifact. Save the reply reference as a separate update, then read back the result. If the checkpoint is stale or the update failed, reconcile it before claiming success.
 - On rejection, reopen the same project. Preserve the original target and append feedback. If no reason is given, independently reassess the weakest result and test a different approach. Assign fresh pairs for the next cycle. The Lead rebuilds, repeats verification and returns for approval. A pause or cancellation takes precedence.
 
 ## Optional host support
 
-On Codex, use [the launch and wake mapping](references/codex.md) if available. For durable tracking with local Python, see [the optional ledger](references/ledger.md) and [its script](scripts/genstack.py). The Lead may use an equivalent native record. The workflow above works without any companion files.
+On Codex follow [the launch and wake mapping](references/codex.md). For a writable local workspace with Python 3.9+, use [the ledger commands](references/ledger.md) and [the bundled script](scripts/genstack.py) as the sole writer of `.genstack/state.json`. Without Python, keep a separate host record with the same checks. Never overwrite a ledger that already exists.

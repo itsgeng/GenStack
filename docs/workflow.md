@@ -1,35 +1,60 @@
 # GenStack workflow
 
-Each task gets a new worker and an independent reviewer. The Lead owns the final build and verifies that it meets the target.
+Each project starts in a new, visible Max Lead thread. Feedback and revisions stay in that thread.
+
+This example shows three tasks running in parallel. The Lead sizes the swarm to the work and available capacity. Each has a fresh worker and its own independent Soft reviewer. A failed check sends only that task back to its worker for repair. The Lead owns the final build and verifies that it meets the target.
 
 ```mermaid
+---
+config:
+  theme: base
+  themeVariables:
+    background: "#0d1117"
+    primaryTextColor: "#f0f6fc"
+    lineColor: "#8b949e"
+    edgeLabelBackground: "#0d1117"
+    fontFamily: "Arial, sans-serif"
+    fontSize: "14px"
+  flowchart:
+    nodeSpacing: 18
+    rankSpacing: 32
+    padding: 9
+---
 flowchart TD
   U["Target baseline"] --> L["Lead · Max<br/>Research, roadmap, checks and ETAs"]
-  L --> W["One fresh worker per task · High"]
-  W --> S["Dedicated Soft audit · Light"]
-  S -->|Fail| R["Repair and retest"]
-  R --> W
-  S -->|Unclear| H["Fresh Hard audit · High"]
+  L --> swarm["Agent swarm"]
+  swarm --> W1["Worker 1 · High"]
+  swarm --> W2["Worker 2 · High"]
+  swarm --> W3["Worker 3 · High"]
+  W1 --> S1["Soft audit 1 · Light"]
+  W2 --> S2["Soft audit 2 · Light"]
+  W3 --> S3["Soft audit 3 · Light"]
+  S1 --> V{"Soft verdict<br/>for this task"}
+  S2 --> V
+  S3 --> V
+  V -->|Fail| R["Repair and retest"]
+  R -->|Recheck| swarm
+  V -->|Unclear| H["Fresh Hard audit · High"]
   H -->|Fail| R
   H -->|Unclear| D{"Lead decision"}
-  D -->|New approach| W
+  D -->|New approach| R
   D -->|History too long| X["Retire pair and send a short handoff"]
-  X --> W
-  S -->|Pass| P{"All parts passed?"}
+  X --> R
+  V -->|Pass| P{"All parts passed?"}
   H -->|Pass| P
-  P -->|No| W
+  P -->|No| swarm
   P -->|Yes| B["Lead assembles, builds and runs the result"]
   B --> I["A fresh pair tests the exact build"]
   I -->|Failure| L
   I -->|Pass| A{"User reviews the build,<br/>evidence and alternatives"}
   A -->|Revisions| L
   A -->|Explicit approval| C["Complete"]
-  classDef role fill:#fff,color:#000,stroke:#000,stroke-width:1.5px
-  classDef lead fill:#000,color:#fff,stroke:#888,stroke-width:1.5px
-  class U,W,S,R,H,X,P,I,A role
+  classDef role fill:#161b22,color:#f0f6fc,stroke:#8b949e,stroke-width:1px
+  classDef lead fill:#f0f6fc,color:#0d1117,stroke:#f0f6fc,stroke-width:1px
+  class U,swarm,W1,W2,W3,S1,S2,S3,V,R,H,X,P,I,A role
   class L,D,B,C lead
 ```
 
 The Lead wakes on completion or at the earliest useful ETA, revisits uncertain claims and records design choices throughout the run. A long, unsuccessful task gets a fresh pair even after a clear failure. Silence at the approval step leaves the current revision open.
 
-[Square diagram](genstack.svg) · [Dark version](genstack-dark.svg) · [Worked example](../examples/walkthrough.md)
+[GitHub diagram](workflow.svg) · [Square diagram](genstack.svg) · [Dark version](genstack-dark.svg) · [Worked example](../examples/walkthrough.md)

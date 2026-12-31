@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1040" width="720" height="1040" role="img" aria-labelledby="title description">
+  <title id="title">GenStack workflow</title>
+  <desc id="description">A fresh Max Lead thread assigns parallel tasks to High workers, each paired with a Light Soft auditor. Unclear verdicts go to a fresh High Hard auditor and then the Lead. Failed tasks return to their own pair. Once all parts pass, the Lead assembles the build. A fresh pair checks it. Only the user can approve it.</desc>
+  <defs>
+    <style>
+      text {font: 14px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; fill: #f0f6fc; text-anchor: middle}
+      .edge {fill:none;stroke:#8b949e;stroke-width:1.25;marker-end:url(#tip)}
+      .box {fill:#161b22;stroke:#8b949e;stroke-width:1.15}
+      .lead {fill:#f0f6fc;stroke:#f0f6fc}
+      .ink {fill:#0d1117}
+      .bold {font-size:15px;font-weight:600}
+      .small {font-size:13px;fill:#c9d1d9;stroke:#0d1117;stroke-width:6;stroke-linejoin:round;paint-order:stroke}
+    </style>
+    <marker id="tip" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0L8 4L0 8Z" fill="#8b949e"/>
+    </marker>
+  </defs>
+  <rect width="720" height="1040" fill="#0d1117"/>
+  <g class="edge">
+    <path d="M338 54V78"/>
+    <path d="M338 143V172"/>
+    <path d="M338 206V229"/>
+    <path d="M249 189H170Q151 189 151 208V229"/>
+    <path d="M427 189H506Q525 189 525 208V229"/>
+    <path d="M151 267V293"/>
+    <path d="M338 267V293"/>
+    <path d="M525 267V293"/>
+    <path d="M151 331C151 373 225 367 284 392"/>
+    <path d="M338 331V362"/>
+    <path d="M525 331C525 373 451 367 392 392"/>
+    <path d="M338 451V490"/>
+    <path d="M257 407H169Q144 407 144 432V577"/>
+    <path d="M419 407H520Q544 407 544 431V549"/>
+    <path d="M338 532V552"/>
+    <path d="M241 511C201 511 188 534 188 577"/>
+    <path d="M435 511C472 511 488 533 504 570"/>
+    <path d="M255 601H216"/>
+    <path d="M338 650V694"/>
+    <path d="M224 722H160Q144 722 144 706V625"/>
+    <path d="M72 601H49Q30 601 30 582V188Q30 159 59 159H261Q277 159 277 172"/>
+    <path d="M624 601Q642 601 642 580V188Q642 159 613 159H415Q399 159 399 172"/>
+    <path d="M544 653V691"/>
+    <path d="M544 753V770Q544 788 526 788H359Q338 788 338 807"/>
+    <path d="M493 829H641Q662 829 662 808V140Q662 121 639 121H481"/>
+    <path d="M338 850V872"/>
+    <path d="M473 920H670Q691 920 691 899V119Q691 98 670 98H481"/>
+    <path d="M338 968V991"/>
+  </g>
+  <rect class="box" x="251" y="16" width="174" height="38"/>
+  <text x="338" y="40">Target baseline</text>
+  <rect class="lead" x="196" y="79" width="284" height="64"/>
+  <text class="ink bold" x="338" y="104">Lead · Max</text>
+  <text class="ink" x="338" y="126">Research, roadmap, checks and ETAs</text>
+  <rect class="box" x="249" y="173" width="178" height="33"/>
+  <text class="bold" x="338" y="195">Agent swarm</text>
+  <g class="box">
+    <rect x="68" y="230" width="166" height="37"/>
+    <rect x="255" y="230" width="166" height="37"/>
+    <rect x="442" y="230" width="166" height="37"/>
+    <rect x="68" y="294" width="166" height="37"/>
+    <rect x="255" y="294" width="166" height="37"/>
+    <rect x="442" y="294" width="166" height="37"/>
+    <path d="M338 362L419 407L338 452L257 407Z"/>
+    <rect x="241" y="490" width="194" height="42"/>
+    <rect x="72" y="578" width="144" height="47"/>
+    <path d="M544 550L624 601L544 653L464 601Z"/>
+    <rect x="224" y="695" width="210" height="55"/>
+    <rect x="183" y="807" width="310" height="43"/>
+    <path d="M338 872L473 920L338 968L203 920Z"/>
+  </g>
+  <text x="151" y="254">Worker 1 · High</text>
+  <text x="338" y="254">Worker 2 · High</text>
+  <text x="525" y="254">Worker 3 · High</text>
+  <text x="151" y="318">Soft audit 1 · Light</text>
+  <text x="338" y="318">Soft audit 2 · Light</text>
+  <text x="525" y="318">Soft audit 3 · Light</text>
+  <text x="338" y="403">Soft verdict</text>
+  <text x="338" y="421">per task</text>
+  <text x="338" y="516">Fresh Hard audit · High</text>
+  <text x="144" y="606">Repair and retest</text>
+  <path class="lead" d="M338 552L421 601L338 650L255 601Z"/>
+  <text class="ink bold" x="338" y="606">Lead decision</text>
+  <text x="544" y="597">All parts</text>
+  <text x="544" y="615">passed?</text>
+  <text x="329" y="718">Retire the pair and send</text>
+  <text x="329" y="737">a short handoff to a new pair</text>
+  <rect class="lead" x="457" y="692" width="174" height="61"/>
+  <text class="ink bold" x="544" y="718">Lead builds</text>
+  <text class="ink" x="544" y="738">Assemble and run</text>
+  <text x="338" y="834">A fresh pair tests the exact build</text>
+  <text x="338" y="916">User reviews the build,</text>
+  <text x="338" y="934">evidence and alternatives</text>
+  <rect class="lead" x="266" y="991" width="144" height="32"/>
+  <text class="ink bold" x="338" y="1012">Complete</text>
+  <g>
+    <text class="small" x="197" y="399">Fail</text>
+    <text class="small" x="476" y="399">Pass</text>
+    <text class="small" x="372" y="476">Unclear</text>
+    <text class="small" x="191" y="514">Fail</text>
+    <text class="small" x="485" y="514">Pass</text>
+    <text class="small" x="374" y="547">Unclear</text>
+    <text class="small" x="241" y="567">New approach</text>
+    <text class="small" x="395" y="678">History too long</text>
+    <text class="small" x="565" y="676">Yes</text>
+    <text class="small" x="618" y="578">No</text>
+    <text class="small" x="48" y="394" transform="rotate(-90 48 394)">Recheck this task</text>
+    <text class="small" x="570" y="821">Failure</text>
+    <text class="small" x="592" y="912">Revisions</text>
+    <text class="small" x="366" y="867">Pass</text>
+    <text class="small" x="401" y="984">Explicit approval</text>
+  </g>
+</svg>
