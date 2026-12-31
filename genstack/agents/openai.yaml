@@ -1,0 +1,4 @@
+interface:
+  display_name: "GenStack"
+  short_description: "Build and review a project with paired agents"
+  default_prompt: "$genstack [Target Baseline]"

@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="author" content="Geng Li">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>GenStack · Prompt builder</title>
+<style>
+  :root{font:16px/1.5 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;color:#101010;background:#fff;accent-color:#111;--quiet:#636363;--line:#e5e5e5}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  ::selection{background:#181818;color:#fff}
+  body,h1,h2,p,figure{margin:0}
+  button,textarea{font:inherit;color:inherit}
+  button{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:99px;background:transparent;padding:9px 14px;font-size:14px;font-weight:500;line-height:1.4;cursor:pointer}
+  button:hover:not(:disabled){background:#f3f3f3}
+  button:disabled{opacity:.4;cursor:default}
+  button:focus-visible,textarea:focus-visible,summary:focus-visible,#viewport:focus-visible{outline:2px solid #111;outline-offset:4px}
+  button svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  header{width:min(1392px,93%);min-height:82px;margin-inline:auto}
+  header.row{justify-content:flex-end}
+  #expand{margin-right:-12px}
+  main{width:min(1250px,89%);margin-inline:auto;display:grid;grid-template-columns:minmax(0,.81fr) minmax(0,1fr);gap:clamp(56px,7vw,112px);padding:clamp(44px,7vh,100px) 0 80px;align-items:start}
+  article,section{min-width:0}
+  h1{font:500 clamp(37px,3.5vw,52px)/1.08 "Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;letter-spacing:-.047em}
+  h2{font-size:18px;letter-spacing:-.03em;font-weight:550}
+  p{color:var(--quiet)}
+  .intro{margin:14px 0 26px;max-width:44ch;text-wrap:balance;font-size:17px;letter-spacing:-.012em;line-height:1.5}
+  .box{border:1px solid #d8d8d8;border-radius:24px;overflow:hidden;background:#fff;box-shadow:0 3px 12px #00000008}
+  .box:focus-within{border-color:#737373}
+  textarea{display:block;width:100%;padding:18px 20px;font-size:16px;line-height:1.55;resize:none;border:0;background:transparent;overflow-wrap:anywhere;min-height:82px}
+  .box textarea:focus-visible{outline:none}
+  textarea::placeholder{color:#767676;opacity:1}
+  #target{height:clamp(118px,15vh,180px)}
+  .utilities{padding:0 8px 8px;justify-content:flex-start}
+  .utilities button{color:#505050;text-align:left}
+  .utilities button:disabled{display:none}
+  .output{margin-top:28px}
+  .chooser{display:flex;gap:24px;margin-bottom:16px;border-bottom:1px solid var(--line)}
+  .chooser button{padding:9px 0 11px;border-radius:0;color:var(--quiet);margin-bottom:-1px;border-bottom:2px solid transparent}
+  .chooser button:hover:not(:disabled){background:transparent;color:#111}
+  .chooser button[aria-pressed="true"]{border-color:#111;color:#111}
+  [hidden]{display:none!important}
+  #result{font:14px/1.55 ui-monospace,Consolas,"Liberation Mono",monospace;background:#f6f6f6;border-radius:14px;min-height:56px;height:78px;padding:16px 18px}
+  #result.full{height:175px;resize:vertical}
+  .actions{display:flex;align-items:center;gap:18px;margin-top:16px}
+  #copy{flex-shrink:0;background:#101010;color:#fff;min-height:46px;padding:12px 20px;font-size:14px}
+  #copy:hover:not(:disabled){background:#323232}
+  #copy:disabled{background:#ededed;color:#666;opacity:1}
+  #usage,#message{font-size:14px;line-height:1.45}
+  #message{color:#222}
+  #message:empty{display:none}
+  .actions:has(#message:not(:empty)) #usage{display:none}
+  details{font-size:14px;color:var(--quiet);margin-top:28px}
+  summary{display:flex;list-style:none;align-items:center;gap:5px;width:max-content;max-width:100%;cursor:pointer}
+  summary::-webkit-details-marker{display:none}
+  summary:hover,details[open] summary{color:#111}
+  summary::after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.3px 1.3px 0;transform:rotate(45deg);margin:0 0 3px 5px}
+  details[open] summary::after{transform:rotate(225deg);margin:4px 0 0 5px}
+  details p{margin-top:10px}
+  #thumbnail{width:100%;border-radius:18px;cursor:zoom-in;overflow:hidden}
+  #map{width:100%;margin-inline:auto}
+  #viewer{padding:0;width:min(1260px,97vw);max-width:97vw;height:95dvh;max-height:95dvh;color:inherit;background:white;border:0;border-radius:22px;box-shadow:0 15px 80px #00000022}
+  #viewer[open]{display:flex;flex-direction:column}
+  #viewer::backdrop{background:#0008}
+  body:has(#viewer[open]){overflow:hidden}
+  #toolbar{padding:14px 24px;border-bottom:1px solid var(--line);gap:6px;flex-wrap:wrap}
+  #toolbar .row{gap:6px}
+  #toolbar button{padding:9px 12px;min-width:40px;min-height:40px}
+  #toolbar #close{color:white;background:#111;padding-inline:19px}
+  #toolbar #close:hover{background:#333}
+  #zoom{min-width:4.7ch;text-align:center;font-size:14px;font-variant-numeric:tabular-nums}
+  #viewport{overflow:auto;flex:1;overscroll-behavior:contain}
+  #viewport:focus-visible{outline-offset:-3px}
+  @media(max-width:1020px){main{gap:40px;width:91%;grid-template-columns:minmax(0,.94fr) minmax(0,1fr)}.actions{gap:12px}#copy{padding-inline:16px}}
+  @media(max-width:850px){main{grid-template-columns:minmax(0,1fr);max-width:610px;gap:54px;padding-top:40px}header{max-width:610px;width:91%}.intro{max-width:none}.output{margin-top:22px}#target{height:135px}}
+  @media(max-width:550px){header,main{width:89%}header{min-height:68px}main{padding-top:32px}.intro{margin:14px 0 22px;font-size:16px}.actions{align-items:start;flex-direction:column;gap:12px}#copy{width:100%}#toolbar h2{display:none}#toolbar{padding:10px}#viewer{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border-radius:0}#toolbar .row{width:100%}#toolbar button{padding:6px}#close{margin-left:auto}details{margin-top:21px}}
+</style>
+</head>
+<body>
+<header class="row">
+  <button id="expand" aria-haspopup="dialog">View workflow<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6m0-6-7 7M4 14v6h6m-6 0 7-7"/></svg></button>
+</header>
+<main>
+  <article>
+    <h1><label for="target">Target baseline</label></h1>
+    <p class="intro" id="guide">Describe the outcome and how to verify it.</p>
+    <div class="box">
+      <textarea id="target" aria-describedby="guide" placeholder="Build an offline cue sheet checker that flags overlaps and exports a CSV." autocomplete="off" spellcheck="false"></textarea>
+      <div class="row utilities">
+        <button id="example">Use example</button>
+        <button id="clear" disabled>Clear</button>
+      </div>
+    </div>
+    <section class="output" aria-label="Prompt builder">
+      <div class="chooser" role="group" aria-label="Choose a prompt format">
+        <button id="shortMode" aria-pressed="true">Installed skill</button>
+        <button id="longMode" aria-pressed="false">Other LLMs</button>
+      </div>
+      <textarea aria-label="Text to copy" id="result" readonly spellcheck="false" aria-describedby="usage"></textarea>
+      <div class="actions">
+        <button id="copy" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2.5"/><path d="M15 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h1"/></svg>
+          <span id="copyText">Copy command</span>
+        </button>
+        <p id="usage"></p>
+        <p id="message" role="status" aria-live="polite"></p>
+      </div>
+    </section>
+    <details>
+      <summary>How it works</summary>
+      <p>The Lead gives each task to a worker and a reviewer. If a review is inconclusive, a new reviewer checks it. The Lead resolves any remaining uncertainty.</p>
+      <p>The Lead assembles and builds the finished result. After independent checks, you get the work, evidence and design alternatives for approval.</p>
+      <p>Agents, reasoning levels and wake-ups depend on the host. A chat without these tools can work in separate passes and describe its limits.</p>
+    </details>
+  </article>
+  <section id="thumbnail" aria-label="Workflow diagram">
+    <div id="map"><template id="diagramSource"><style>:host{display:block}svg{display:block;width:100%;height:auto}</style>@@DIAGRAM@@</template></div>
+  </section>
+</main>
+<dialog id="viewer" aria-label="Enlarged agent workflow">
+  <div id="toolbar" class="row">
+    <h2>Agent workflow</h2>
+    <div class="row">
+      <button id="minus" aria-label="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+      <span id="zoom" aria-live="polite">100%</span>
+      <button id="plus" aria-label="Zoom in"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button>
+      <button id="fit">Fit width</button>
+      <button id="close" autofocus>Close</button>
+    </div>
+  </div>
+  <div id="viewport" tabindex="0" role="region" aria-label="Scrollable diagram"></div>
+</dialog>
+<textarea id="instructions" hidden>@@PROMPT@@</textarea>
+<script>
+'use strict';
+const el = id => document.getElementById(id);
+const target = el('target'), result = el('result'), copy = el('copy'), message = el('message');
+let full = false;
+function render() {
+  const baseline = target.value.trim().replace(/^\$genstack(?:\s+|$)/i, '');
+  const keyword = full ? '$Genstack' : '$genstack';
+  const command = keyword + ' ' + (baseline || '[Target Baseline]');
+  el('shortMode').setAttribute('aria-pressed', String(!full));
+  el('longMode').setAttribute('aria-pressed', String(full));
+  el('usage').textContent = full ? 'Paste the full prompt into a new chat.' : 'Paste into a chat with GenStack installed.';
+  result.classList.toggle('full',full);
+  result.value = full ? el('instructions').value.trim() + '\n\n---\n\n' + command : command;
+  result.scrollTop = 0;
+  el('copyText').textContent = full ? 'Copy full prompt' : 'Copy command';
+  el('clear').disabled = !target.value.trim();
+  el('example').disabled = !!target.value.trim();
+  copy.disabled = !baseline || /^\[target baseline\]$/i.test(baseline);
+  message.textContent = '';
+
+}
+target.addEventListener('input', render);
+el('example').onclick = () => { target.value = target.placeholder; render(); target.focus() };
+el('clear').onclick = () => { target.value = ''; render(); target.focus() };
+el('shortMode').onclick = () => { full = false; render() };
+el('longMode').onclick = () => { full = true; render() };
+copy.onclick = async () => {
+  const text = result.value;
+  try {
+    await navigator.clipboard.writeText(text);
+    if (result.value === text) message.textContent = full ? 'Full prompt copied.' : 'Command copied.';
+  } catch {
+    if (result.value !== text) return;
+    result.focus();
+    result.select();
+    result.setSelectionRange(0, text.length);
+
+    message.textContent = 'Text selected. Use Ctrl+C, ⌘C or your device’s Copy action.';
+  }
+};
+render();
+const viewer = el('viewer'), viewport = el('viewport'), map = el('map');
+const drawing = el('diagramSource');
+map.attachShadow({mode:'open'}).append(drawing.content);
+drawing.remove();
+let scale = 100;
+function changeScale(next) {
+  const ratio = next / scale;
+  const x = (viewport.scrollLeft + viewport.clientWidth/2) * ratio - viewport.clientWidth/2;
+  const y = (viewport.scrollTop + viewport.clientHeight/2) * ratio - viewport.clientHeight/2;
+  scale = next;
+  map.style.width = scale + '%';
+  el('zoom').textContent = scale + '%';
+  el('minus').disabled = scale <= 75;
+  el('plus').disabled = scale >= 350;
+  viewport.scrollLeft = x;
+  viewport.scrollTop = y;
+}
+function expand() {
+  viewport.append(map);
+  viewer.showModal();
+  changeScale(100);
+  viewport.scrollTop = 0;
+  viewport.scrollLeft = 0;
+}
+el('expand').onclick = expand;
+el('thumbnail').onclick = expand;
+el('minus').onclick = () => changeScale(scale-25);
+el('plus').onclick = () => changeScale(scale+25);
+el('fit').onclick = () => changeScale(100);
+el('close').onclick = () => viewer.close();
+viewer.addEventListener('close', () => {
+  map.style.width = '';
+  el('thumbnail').append(map);
+  el('expand').focus({preventScroll:true});
+});
+</script>
+</body>
+</html>

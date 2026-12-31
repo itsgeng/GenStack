@@ -1,0 +1,118 @@
+[
+  {
+    "op": "plan",
+    "roadmap": "Simulated run. Start with no CLI. Verify CSV handling and filtering separately, then have the Lead wire the streams and a new pair check the build.",
+    "goals": {
+      "overall": "Pipe a UTF-8 CSV containing Bo, Ada, Bo through the CLI. Expect the header, Bo and Ada in that order, with no extra output.",
+      "csv": "Round-trip a quoted two-line note without changing its value. A header-only input must produce only the header.",
+      "filter": "Compare all decoded fields exactly. Keep the first copy of a row and preserve distinct rows with the same name."
+    }
+  },
+  {
+    "op": "decision",
+    "question": "Where should the filter remember previously seen rows?",
+    "choice": "Store tuples of decoded fields in a set and emit each row on first sight.",
+    "alternatives": "A temporary SQLite index limits memory use but adds disk writes and cleanup.",
+    "why": "The brief calls for small files. A set needs memory for each distinct row but avoids temporary storage. Revisit SQLite if the unique rows outgrow memory."
+  },
+  {
+    "op": "assign",
+    "id": "csv",
+    "goal": "Read and write CSV records with a separate header, preserving quoted line breaks.",
+    "worker": "csv-worker",
+    "soft": "csv-soft",
+    "eta_s": 180
+  },
+  {
+    "op": "assign",
+    "id": "filter",
+    "goal": "Yield the first copy of each distinct data row in input order.",
+    "worker": "filter-worker",
+    "soft": "filter-soft",
+    "eta_s": 120
+  },
+  {
+    "op": "submit",
+    "id": "filter",
+    "attempt": 1,
+    "by": "filter-worker",
+    "revision": "filter-r1",
+    "evidence": "Rows (Bo, red), (Ada, green), (Bo, red), (Bo, blue) yielded the first, second and fourth rows.",
+    "eta_s": 60
+  },
+  {
+    "op": "review",
+    "id": "filter",
+    "attempt": 1,
+    "by": "filter-soft",
+    "revision": "filter-r1",
+    "evidence": "Replayed the four rows and confirmed both Bo notes survived in order. Changing red to Red also produced a distinct row.",
+    "verdict": "PASS"
+  },
+  {
+    "op": "submit",
+    "id": "csv",
+    "attempt": 1,
+    "by": "csv-worker",
+    "revision": "csv-r1",
+    "evidence": "Round-tripped name,note\nBo,\"red\nblue\"\n and counted three physical lines. Header-only input returned the header.",
+    "eta_s": 60
+  },
+  {
+    "op": "review",
+    "id": "csv",
+    "attempt": 1,
+    "by": "csv-soft",
+    "revision": "csv-r1",
+    "evidence": "Reproduced three lines for a header and one data row. The line count cannot tell whether blue became a separate record.",
+    "verdict": "UNDECIDED",
+    "hard": "csv-hard",
+    "eta_s": 90
+  },
+  {
+    "op": "review",
+    "id": "csv",
+    "attempt": 1,
+    "by": "csv-hard",
+    "revision": "csv-r1",
+    "evidence": "Parsed the round-trip output with Python's csv.reader. It yielded exactly the header and one row with fields Bo and red\nblue.",
+    "verdict": "PASS"
+  },
+  {
+    "op": "build",
+    "by": "lead",
+    "revision": "csv-v1",
+    "evidence": "Connected csv-r1 to filter-r1 in csv_unique.py. Ran python csv_unique.py with a header and the rows (Bo, red\nblue), (Ada, green), (Bo, red\nblue) on stdin. Stdout contained the header and first two records in order."
+  },
+  {
+    "op": "integrate",
+    "id": "cli",
+    "goal": "Run csv-v1 through stdin and stdout, then parse the result and compare every field and record in order.",
+    "worker": "cli-worker",
+    "soft": "cli-soft",
+    "eta_s": 120
+  },
+  {
+    "op": "submit",
+    "id": "cli",
+    "attempt": 1,
+    "by": "cli-worker",
+    "revision": "csv-v1",
+    "evidence": "Piped the Lead's input and a header-only file through python csv_unique.py. Both exited successfully with the expected records. Adding (Bo, green) retained a second Bo row.",
+    "eta_s": 60
+  },
+  {
+    "op": "review",
+    "id": "cli",
+    "attempt": 1,
+    "by": "cli-soft",
+    "revision": "csv-v1",
+    "evidence": "Repeated the CLI runs on csv-v1 and compared parsed stdout to the expected rows. Also repeated with a UTF-8 name.",
+    "verdict": "PASS",
+    "checks": {
+      "overall": "Bo, Ada, Bo produced only the header, Bo and Ada in order. The UTF-8 name Zo\u00eb survived unchanged.",
+      "csv": "Bo's red\nblue note remained a single field. Header-only input yielded exactly one header.",
+      "filter": "The repeated Bo row disappeared. A different note for Bo remained at the end."
+    }
+  }
+]
