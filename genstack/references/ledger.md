@@ -7,17 +7,17 @@ Use this optional helper for durable handoffs. Python 3.9 or later suffices. It 
 Run from a separate writable workspace. Replace `/path/to/skill` with the installed skill folder. Create a new project once.
 
 ```sh
-python /path/to/skill/scripts/genstack.py init . "Meal Planner" "Build a weekly meal planner that turns my recipes into one grocery list."
-python /path/to/skill/scripts/genstack.py show "Meal Planner"
-python /path/to/skill/scripts/genstack.py apply "Meal Planner" 0 --file events.json
+python /path/to/skill/scripts/genstack.py init . "Audio Trimmer" "Build a web app that lets me trim audio on a waveform, preview the clip, and export it as a WAV."
+python /path/to/skill/scripts/genstack.py show "Audio Trimmer"
+python /path/to/skill/scripts/genstack.py apply "Audio Trimmer" 0 --file events.json
 ```
 
 `events.json` is one UTF-8 JSON object or a list of events. Omit `--file` to pipe JSON to stdin. The number after the project is the latest `version` from `show`. Each successful batch increments it once. A collision, stale version or invalid event leaves the existing checkpoint intact. Resume with `show` rather than reinitializing.
 
 ```json
 [
-  {"op":"plan","roadmap":"Choose recipes for the week, combine their ingredients and check the grocery list.","goals":{"overall":"The list includes every ingredient from the selected meals.","schedule":"Removing a meal removes its ingredients from the totals.","totals":"Two recipes that use 2 and 3 eggs produce one entry for 5 eggs."}},
-  {"op":"assign","id":"totals","goal":"Combine quantities for matching ingredients and units","worker":"W1","soft":"S1","eta_s":180}
+  {"op":"plan","roadmap":"Load audio, draw the waveform and use the same selection for playback and WAV export.","goals":{"overall":"Select 1 to 3 seconds of a recording. The preview and exported WAV contain the same two seconds.","selection":"Dragging either edge updates the preview range.","export":"Reopen the WAV and check that it contains only the selected audio."}},
+  {"op":"assign","id":"selection","goal":"Draw the waveform and let the user drag the start and end of a clip.","worker":"W1","soft":"S1","eta_s":180}
 ]
 ```
 

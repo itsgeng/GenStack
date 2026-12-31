@@ -34,7 +34,7 @@ For a manual install, copy the [genstack folder](genstack/) into your host’s s
 In a new Codex chat, type `$genstack` followed by the outcome, constraints and how to check the result.
 
 ```text
-$genstack Build a weekly meal planner that turns my recipes into one grocery list.
+$genstack Build a web app that lets me trim audio on a waveform, preview the clip, and export it as a WAV.
 ```
 
 ### With a general LLM
