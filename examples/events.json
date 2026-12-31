@@ -1,7 +1,7 @@
 [
   {
     "op": "plan",
-    "roadmap": "Simulated run. Start with no CLI. Verify CSV handling and filtering separately, then have the Lead wire the streams and a new pair check the build.",
+    "roadmap": "Simulated run. Start with no CLI. Verify CSV handling and filtering separately, then have the Orchestrator wire the streams and a new pair check the build.",
     "goals": {
       "overall": "Pipe a UTF-8 CSV containing Bo, Ada, Bo through the CLI. Expect the header, Bo and Ada in that order, with no extra output.",
       "csv": "Round-trip a quoted two-line note without changing its value. A header-only input must produce only the header.",
@@ -80,7 +80,7 @@
   },
   {
     "op": "build",
-    "by": "lead",
+    "by": "orchestrator",
     "revision": "csv-v1",
     "evidence": "Connected csv-r1 to filter-r1 in csv_unique.py. Ran python csv_unique.py with a header and the rows (Bo, red\nblue), (Ada, green), (Bo, red\nblue) on stdin. Stdout contained the header and first two records in order."
   },
@@ -98,7 +98,7 @@
     "attempt": 1,
     "by": "cli-worker",
     "revision": "csv-v1",
-    "evidence": "Piped the Lead's input and a header-only file through python csv_unique.py. Both exited successfully with the expected records. Adding (Bo, green) retained a second Bo row.",
+    "evidence": "Piped the Orchestrator's input and a header-only file through python csv_unique.py. Both exited successfully with the expected records. Adding (Bo, green) retained a second Bo row.",
     "eta_s": 60
   },
   {

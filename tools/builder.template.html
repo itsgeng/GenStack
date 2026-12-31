@@ -110,9 +110,9 @@
     </section>
     <details>
       <summary>How it works</summary>
-      <p>Each project starts in a new Lead thread. Workers use High, Extra High or Max reasoning depending on the task. Each has a Light reviewer. A Light agent starts your live dashboard right away.</p>
-      <p>The Lead assembles and builds the finished result. After independent checks, you get the work, evidence and design alternatives for approval.</p>
-      <p>Your host controls threads, agents and wake-ups. If it cannot open the Lead thread, take the handoff to a fresh chat.</p>
+      <p>Each project starts in a new Orchestrator thread. Workers use High, Extra High or Max reasoning depending on the task. Each has a Light reviewer. A Light agent starts your live dashboard right away.</p>
+      <p>The Orchestrator assembles and builds the finished result. After independent checks, you get the work, evidence and design alternatives for approval.</p>
+      <p>Your host controls threads, agents and wake-ups. If it cannot open the Orchestrator thread, take the handoff to a fresh chat.</p>
     </details>
   </article>
   <section id="thumbnail" aria-label="Workflow diagram">
@@ -144,7 +144,7 @@ function render() {
   const command = keyword + ' ' + (baseline || '[Target Baseline]');
   el('shortMode').setAttribute('aria-pressed', String(!full));
   el('longMode').setAttribute('aria-pressed', String(full));
-  el('usage').textContent = full ? 'Paste into a chat to launch a new Lead thread.' : 'Paste into a chat with GenStack installed.';
+  el('usage').textContent = full ? 'Paste into a chat to launch a new Orchestrator thread.' : 'Paste into a chat with GenStack installed.';
   result.classList.toggle('full',full);
   result.value = full ? el('instructions').value.trim() + '\n\n---\n\n' + command : command;
   result.scrollTop = 0;

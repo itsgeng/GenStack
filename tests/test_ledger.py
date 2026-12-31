@@ -17,7 +17,7 @@ TEST_DIR = Path(__file__).resolve().parent
 DEFAULT_SCRIPT = TEST_DIR.parent / "genstack" / "scripts" / "genstack.py"
 CLI = Path(os.environ.get("GENSTACK_SCRIPT", DEFAULT_SCRIPT)).resolve()
 LAUNCHER = "fixture-launcher"
-LEAD = "fixture-lead"
+ORCHESTRATOR = "fixture-orchestrator"
 TARGET = "Render a local cue list.\nKeep all case and punctuation."
 PLAN = dict(op="plan", roadmap="parse, render, integrate",
             goals={"overall": "consistent cue list", "parser": "preserve spelling"})
@@ -42,8 +42,8 @@ def review(task="A", attempt=1, version="v1", verdict="PASS", **changes):
 
 
 def build(version="v1", **changes):
-    return dict(dict(op="build", by="lead", revision=version,
-                     evidence="Lead assembled the parts and ran a smoke test"), **changes)
+    return dict(dict(op="build", by="orchestrator", revision=version,
+                     evidence="Orchestrator assembled the parts and ran a smoke test"), **changes)
 
 
 def sign(op="approve", cycle=1, version="v1", **changes):
@@ -66,7 +66,7 @@ class LedgerFixture(unittest.TestCase):
         self.file = self.project / ".genstack" / "state.json"
         self.state = self.run_cli("init", self.parent, self.project.name, TARGET, actor=LAUNCHER)
 
-    def run_cli(self, *args, raw=None, fail=False, actor=LEAD):
+    def run_cli(self, *args, raw=None, fail=False, actor=ORCHESTRATOR):
         env = dict(os.environ, TMP=str(self.parent), TEMP=str(self.parent), PYTHONUTF8="1")
         if actor is None:
             env.pop("CODEX_THREAD_ID", None)
@@ -82,11 +82,18 @@ class LedgerFixture(unittest.TestCase):
         self.assertEqual(result.returncode, 0, f"{args}: {result.stderr!r}")
         return json.loads(result.stdout)
 
-    def change(self, *events, fail=False, version=None, use_file=False, actor=LEAD):
+    def use_legacy_title(self):
+        state = json.loads(self.file.read_bytes())
+        state["lead"] = "Cue List | Lead Agent"
+        state["used"].remove("orchestrator")
+        state["used"].remove("cue list | orchestrator")
+        self.file.write_bytes(json.dumps(state).encode())
+
+    def change(self, *events, fail=False, version=None, use_file=False, actor=ORCHESTRATOR):
         if version is None:
             version = self.state["version"]
         raw = json.dumps(events[0] if len(events) == 1 else events).encode()
-        args = ["apply", self.project, version]
+        args = ["apply", self.project, version, "--full"]
         if use_file:
             path = self.parent / "batch.json"
             path.write_bytes(b"\xef\xbb\xbf" + raw)
@@ -98,7 +105,7 @@ class LedgerFixture(unittest.TestCase):
             self.assertEqual(self.file.read_bytes(), previous)
         else:
             self.assertEqual(state["version"], version + 1)
-            self.assertEqual((state["launcher_id"], state["thread_id"]), (LAUNCHER, LEAD))
+            self.assertEqual((state["launcher_id"], state["thread_id"]), (LAUNCHER, ORCHESTRATOR))
             self.state = state
             return state
 
@@ -107,7 +114,7 @@ class Launch(LedgerFixture):
     def test_project_creation_replay_and_collisions(self):
         s = self.state
         self.assertEqual((s["baseline"], s["lead"], s["version"], s["cycle"]),
-                         (TARGET, "Cue List | Lead Agent", 0, 1))
+                         (TARGET, "Cue List | Orchestrator", 0, 1))
         self.assertEqual((s["phase"], s["launcher_id"], s["thread_id"]),
                          ("launching", LAUNCHER, None))
         original = self.file.read_bytes()
@@ -120,18 +127,29 @@ class Launch(LedgerFixture):
         self.assertEqual(self.file.read_bytes(), original)
         self.assertEqual(list(self.parent.iterdir()), [self.project])
 
+    def test_existing_reservation_binds_once_under_its_original_title(self):
+        self.use_legacy_title()
+        original = self.file.read_bytes()
+        shown = self.run_cli("show", self.project, actor=LAUNCHER)
+        self.assertEqual(shown["lead"], "Cue List | Lead Agent")
+        self.assertEqual(self.file.read_bytes(), original)
+        bound = self.run_cli("bind", self.project, 0)
+        self.assertEqual((bound["lead"], bound["thread_id"]), (shown["lead"], ORCHESTRATOR))
+        self.run_cli("bind", self.project, 1, actor="another-thread", fail=True)
+        self.assertEqual(self.run_cli("show", self.project), bound)
+
     def test_bind_requires_a_distinct_thread_and_current_version(self):
         self.change(PLAN, fail=True)
         self.change(DECISION, actor=LAUNCHER, fail=True)
         original = self.file.read_bytes()
-        for actor, version in ((None, 0), (LAUNCHER, 0), (LAUNCHER.upper(), 0), (LEAD, 1)):
+        for actor, version in ((None, 0), (LAUNCHER, 0), (LAUNCHER.upper(), 0), (ORCHESTRATOR, 1)):
             self.run_cli("bind", self.project, version, actor=actor, fail=True)
             self.assertEqual(self.file.read_bytes(), original)
         s = self.run_cli("bind", self.project, 0)
         self.assertEqual((s["phase"], s["version"], s["launcher_id"], s["thread_id"]),
-                         ("planning", 1, LAUNCHER, LEAD))
+                         ("planning", 1, LAUNCHER, ORCHESTRATOR))
         bound = self.file.read_bytes()
-        for actor in (LEAD, "another-thread"):
+        for actor in (ORCHESTRATOR, "another-thread"):
             self.run_cli("bind", self.project, 1, actor=actor, fail=True)
             self.assertEqual(self.file.read_bytes(), bound)
         self.assertEqual(self.run_cli("show", self.project, actor=LAUNCHER), s)
@@ -143,10 +161,10 @@ class Launch(LedgerFixture):
         s = self.run_cli(*init, "--launcher-id", LAUNCHER, actor=None)
         self.assertEqual(s["launcher_id"], LAUNCHER)
         project = self.parent / "Fallback"
-        self.run_cli("bind", project, 0, "--thread-id", LEAD, actor=LAUNCHER, fail=True)
-        s = self.run_cli("bind", project, 0, "--thread-id", LEAD, actor=None)
-        self.assertEqual(s["thread_id"], LEAD)
-        args = ("apply", project, 1, "--thread-id", LEAD)
+        self.run_cli("bind", project, 0, "--thread-id", ORCHESTRATOR, actor=LAUNCHER, fail=True)
+        s = self.run_cli("bind", project, 0, "--thread-id", ORCHESTRATOR, actor=None)
+        self.assertEqual(s["thread_id"], ORCHESTRATOR)
+        args = ("apply", project, 1, "--thread-id", ORCHESTRATOR)
         raw = json.dumps(PLAN).encode()
         self.run_cli(*args, raw=raw, actor="other", fail=True)
         self.assertEqual(self.run_cli(*args, raw=raw, actor=None)["version"], 2)
@@ -180,7 +198,7 @@ class Ledger(LedgerFixture):
         data = folder / "dashboard-data.js"
         sample = data.read_bytes()
         self.assertIn(b'"worker":"A-W"', sample)
-        self.assertNotIn(b'fixture-lead', sample)
+        self.assertNotIn(b'fixture-orchestrator', sample)
         self.change(submit())
         self.assertNotEqual(sample, data.read_bytes())
         self.change(review(), build(), assign("I", integrate=True), submit("I"),
@@ -212,6 +230,43 @@ class Ledger(LedgerFixture):
                          effort="xhigh", reason="different approach", eta_s=12))
         self.assertEqual(self.task()["effort"], "xhigh")
         self.assertNotIn("hard_effort", self.task())
+
+    def test_old_escalation_resumes_in_place_and_accepts_queued_build(self):
+        self.change(PLAN, assign(), submit(), review(verdict="UNDECIDED", hard="H", eta_s=5),
+                    review(by="H", verdict="UNDECIDED"))
+        self.use_legacy_title()
+        before = self.file.read_bytes()
+        shown = self.run_cli("show", self.project)
+        self.assertIn("Orchestrator", shown["next_action"])
+        self.run_cli("bind", self.project, shown["version"], actor="new-thread", fail=True)
+        self.assertEqual(self.file.read_bytes(), before)
+        for agent in ("Orchestrator", "Cue List | Orchestrator", "Cue List | Lead Agent"):
+            self.change(dict(assign("B"), worker=agent), fail=True)
+        self.change(dict(op="continue", id="A", attempt=1, reason="retry", eta_s=5),
+                    submit(attempt=2), review(attempt=2), build(by="lead"))
+        saved = json.loads(self.file.read_bytes())
+        self.assertEqual(saved["history"][:-1], json.loads(before)["history"])
+        self.assertEqual(saved["history"][-1]["events"][-1]["by"], "lead")
+        self.assertEqual(self.state["lead"], shown["lead"])
+        self.change(build("v2"))
+
+    def test_preexisting_worker_keeps_its_id_without_becoming_the_builder(self):
+        self.use_legacy_title()
+        old = json.loads(self.file.read_bytes())
+        old["used"].append("orchestrator")
+        old.update(phase="working", goals=PLAN["goals"], roadmap=PLAN["roadmap"],
+                   task_ids=["A"], tasks={"A": dict(worker="Orchestrator", soft="A-S", goal="test",
+                                                    phase="worker", attempt=1, integration=False,
+                                                    eta="2025-01-01T00:00:00Z")})
+        old["used"].append("a-s")
+        self.file.write_bytes(json.dumps(old).encode())
+        self.change(submit(by="Orchestrator"), review())
+        self.change(build(), fail=True)
+        self.change(build(by="lead"), assign("I", integrate=True), submit("I"), review("I", checks=CHECKS))
+        self.change(sign())
+        self.assertEqual(self.run_cli("show", self.project), self.state)
+        self.assertEqual(self.task()["worker"], "Orchestrator")
+        self.change(PLAN, fail=True)
 
     def test_only_bound_thread_can_apply(self):
         for actor in (None, LAUNCHER, "another-thread"):
@@ -256,7 +311,7 @@ class Ledger(LedgerFixture):
         self.change(review(by="H1", verdict="UNDECIDED"))
         self.assertEqual(self.task()["phase"], "lead")
         self.assertIsNone(self.state["next_wake_utc"])
-        self.assertIn("Lead", self.state["next_action"])
+        self.assertIn("Orchestrator", self.state["next_action"])
         self.change(review(by="H1"), fail=True)
         self.change(dict(op="continue", id="A", attempt=1, reason="different check", eta_s=6),
                     submit(attempt=2))
@@ -317,7 +372,7 @@ class Ledger(LedgerFixture):
         self.assertEqual(self.state["phase"], "awaiting_approval")
         self.assertIsNone(self.state["next_wake_utc"])
 
-    def test_lead_must_build_the_approved_parts(self):
+    def test_orchestrator_must_build_the_approved_parts(self):
         self.change(PLAN)
         self.change(build(), fail=True)
         self.change(assign(), submit(), review(), assign("B"))
@@ -371,11 +426,9 @@ class Ledger(LedgerFixture):
                     review("R", version="v2", checks=CHECKS))
         self.assertEqual(self.state["revision"], "v2")
 
-    def test_reserve_lead_identifier(self):
+    def test_reserve_orchestrator_and_legacy_identifiers(self):
         self.change(PLAN)
-        self.change(dict(assign(), worker="lead"), fail=True)
-        self.change(dict(assign(), soft="Lead"), fail=True)
-        for actor in (LAUNCHER, LEAD):
+        for actor in (LAUNCHER, ORCHESTRATOR, "lead", "orchestrator", " Cue List | Orchestrator "):
             self.change(dict(assign(), worker=actor), fail=True)
             self.change(dict(assign(), soft=actor.upper()), fail=True)
             self.change(assign(), submit(), review(verdict="UNDECIDED", hard=actor, eta_s=5),
@@ -431,9 +484,9 @@ class Ledger(LedgerFixture):
         self.assertEqual(self.run_cli("show", self.project), self.state)
         self.change(submit(), review())
 
-    def test_lead_can_withdraw_an_unapproved_build(self):
+    def test_orchestrator_can_withdraw_an_unapproved_build(self):
         self.change(*successful_cycle())
-        self.change(dict(op="replan", reason="Lead found a regression"))
+        self.change(dict(op="replan", reason="Orchestrator found a regression"))
         self.assertEqual((self.state["phase"], self.state["cycle"]), ("planning", 2))
         self.assertEqual(self.state["feedback"], [])
         for key in ("revision", "checks", "build"):

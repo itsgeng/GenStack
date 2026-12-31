@@ -14,6 +14,46 @@ def read(name):
 
 def dashboard_demo():
     """A labeled offline replay, separate from the installed live viewer."""
+    from datetime import datetime, timezone
+    from runpy import run_path
+    import sys
+
+    # Exercise the real ledger and its public projection without writing a checkpoint.
+    scripts = ROOT / "genstack/scripts"
+    sys.path.insert(0, str(scripts))
+    try:
+        ledger = run_path(str(scripts / "genstack.py"))
+    finally:
+        sys.path.pop(0)
+    snapshot = run_path(str(scripts / "dashboard.py"))["snapshot"]
+    at = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    roadmap = "Trim a recording on a waveform, preview the clip and export a WAV."
+    state = ledger["create"]("Audio Trimmer", roadmap, "demo-launcher")
+    ledger["bind"](state, "demo-orchestrator")
+    frames = []
+
+    def event(op, **data):
+        ledger["apply"](state, dict(op=op, **data), at)
+
+    def submit(key):
+        task = state["tasks"][key]
+        event("submit", id=key, by=task["worker"], attempt=task["attempt"], eta_s=90,
+              revision=f"{key}-v{task['attempt']}", evidence="Checked with a stereo recording.")
+
+    def review(key, verdict, **options):
+        task = state["tasks"][key]
+        event("review", id=key, by=task[task["phase"]], attempt=task["attempt"],
+              revision=task["revision"], verdict=verdict, evidence="Stereo playback check.",
+              eta_s=120, **options)
+
+    def capture():
+        state["version"] += 1
+        frames.append(snapshot(state))
+
+    event("dashboard", agent="Scout", status="ready")
+    event("plan", roadmap=roadmap, goals={"overall": roadmap, "export": "Preserve both channels."},
+          milestones=["Plan", "Import", "Edit", "Export", "Verify", "Approval"])
+    event("milestone", step=2)
     rows = [
         ("Waveform editor", "Pulse", "Iris", "xhigh"),
         ("Clip preview", "Echo", "June", "high"),
@@ -21,27 +61,50 @@ def dashboard_demo():
         ("Keyboard controls", "Nova", "Sage", "high"),
         ("Audio import", "Reed", "Lux", "high"),
         ("Time selection", "Mira", "Fin", "xhigh"),
+        ("Edge fades", "Rue", "Jade", "high"),
+        ("Undo history", "Vale", "Pip", "high"),
+        ("Stereo alignment", "Cleo", "Ash", "xhigh"),
+        ("Loop playback", "Lark", "Flint", "high"),
+        ("Time ruler", "Wren", "Kai", "high"),
+        ("Peak meter", "Sol", "Fern", "high"),
     ]
-    frames = []
-    for version, stages in enumerate([
-        ("worker", "soft", "hard", "worker"),
-        ("soft", "soft", "hard", "worker"),
-        ("soft", "passed", "hard", "soft"),
-        ("passed", "passed", "passed", "passed"),
-    ], 1):
-        tasks = []
-        for i, ((goal, worker, soft, effort), phase) in enumerate(zip(rows, stages + ("passed", "passed")), 1):
-            task = dict(id=f"T{i}", goal=goal, worker=worker, soft=soft, effort=effort,
-                        attempt=1, phase=phase, integration=False, eta=None, verdict=None)
-            if i == 3:
-                task.update(hard="Orbit", hard_effort="xhigh", verdict="UNDECIDED", reviewed_by="soft")
-            if phase == "passed":
-                task.update(verdict="PASS", reviewed_by="hard" if i == 3 else "soft")
-            tasks.append(task)
-        frames.append(dict(name="Audio Trimmer", version=version, cycle=1, phase="working",
-                           roadmap="Trim a recording on a waveform, preview the clip and export a WAV.",
-                           milestones=[], step=0, tasks=tasks,
-                           dashboard=dict(agent="Scout", effort="low", status="ready")))
+    for i, (goal, worker, soft, effort) in enumerate(rows, 1):
+        event("assign", id=f"T{i}", goal=goal, worker=worker, soft=soft, effort=effort, eta_s=300)
+    for key in ("T2", "T3", "T4", "T5", "T6", "T8", "T9", "T11", "T12"):
+        submit(key)
+    for key in ("T5", "T6", "T11", "T12"):
+        review(key, "PASS")
+    review("T3", "UNDECIDED", hard="Orbit", hard_effort="xhigh")
+    review("T4", "UNDECIDED", hard="Elm")
+    review("T4", "UNDECIDED")
+    review("T9", "UNDECIDED", hard="Delta", hard_effort="max")
+    capture()
+
+    # Follow the waveform pair through escalation, repair and a second review.
+    submit("T1")
+    review("T2", "PASS")
+    capture()
+
+    review("T1", "UNDECIDED", hard="Vega", hard_effort="xhigh")
+    submit("T7")
+    capture()
+
+    review("T1", "UNDECIDED")
+    event("continue", id="T4", attempt=1, reason="Keep arrow keys in the time field.", eta_s=90)
+    capture()
+
+    event("continue", id="T1", attempt=1, reason="Keep the playhead aligned during zoom.", eta_s=120)
+    review("T9", "UNDECIDED")
+    capture()
+
+    submit("T1")
+    review("T8", "UNDECIDED", hard="Quill")
+    capture()
+
+    review("T1", "PASS")
+    review("T3", "PASS")
+    capture()
+
     template = read("genstack/assets/dashboard.html")
     marker = '<script id="demo" type="application/json">null</script>'
     if template.count(marker) != 1:

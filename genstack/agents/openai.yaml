@@ -1,4 +1,4 @@
 interface:
   display_name: "GenStack"
-  short_description: "Open a new Lead thread to build and review a project"
+  short_description: "Open a new Orchestrator thread to build and review a project"
   default_prompt: "$genstack [Target Baseline]"

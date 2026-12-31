@@ -79,6 +79,39 @@ class Package(unittest.TestCase):
             self.assertGreaterEqual(labels[worker][1] - labels["Agent swarm"][1], 40)
             self.assertGreaterEqual(labels[soft][1] - labels[worker][1], 40)
 
+    def test_workflow_explains_wakes_retries_and_revisions(self):
+        mermaid = (ROOT / "docs/workflow.md").read_text(encoding="utf-8").split("```mermaid")[1].split("```")[0]
+        flow = ET.parse(ROOT / "docs/workflow.svg")
+        labels = " ".join(t.text for t in flow.findall(".//{*}text"))
+        for diagram in (labels, mermaid.replace("<br/>", " ")):
+            for step in ("schedule wake-ups", "Retry with this pair?", "At task limit",
+                         "Replan or pause", "replace the pair", "Revise affected tasks"):
+                self.assertIn(step, diagram)
+        for name in ("genstack.svg", "genstack-dark.svg"):
+            diagram = ET.parse(ROOT / "docs" / name)
+            labels = " ".join(t.text for t in diagram.findall(".//{*}text"))
+            for phrase in ("schedule wake-ups", "affected tasks", "retry limit"):
+                self.assertIn(phrase, labels, name)
+
+    def test_offline_dashboard_replay(self):
+        page = (ROOT / "examples/dashboard.html").read_text(encoding="utf-8")
+        frames = json.loads(re.search(
+            r'<script id="demo" type="application/json">(.*?)</script>', page, re.S)[1])
+        self.assertGreater(len(frames), 1)
+        first = frames[0]["tasks"]
+        self.assertGreater(sum(t["phase"] != "passed" for t in first), 4)
+        self.assertEqual({t["phase"] for t in first}, {"worker", "soft", "hard", "lead", "passed"})
+        self.assertEqual(len({frame["version"] for frame in frames}), len(frames))
+        follow = first[0]["id"]
+        journey = []
+        for frame in frames:
+            self.assertFalse({"baseline", "thread_id", "history", "approval"} & frame.keys())
+            tasks = {t["id"]: t for t in frame["tasks"]}
+            self.assertEqual(len(tasks), len(frame["tasks"]))
+            journey.append(tasks[follow]["phase"])
+        self.assertIn("lead", journey)
+        self.assertEqual(journey[-1], "passed")
+
     def test_relative_paths(self):
         for doc in ROOT.rglob("*.md"):
             text = doc.read_text(encoding="utf-8")
@@ -94,7 +127,8 @@ class Package(unittest.TestCase):
                 [sys.executable, "-B", str(ROOT / "examples/replay.py")], cwd=work, timeout=20,
                 env=dict(os.environ, CODEX_THREAD_ID="caller", TMPDIR=work, TEMP=work, TMP=work))
             state = json.loads(result)
-            self.assertEqual((state["launcher_id"], state["thread_id"]), ("demo-launcher", "demo-lead"))
+            self.assertEqual((state["launcher_id"], state["thread_id"]), ("demo-launcher", "demo-orchestrator"))
+            self.assertEqual(state["lead"], "CsvDemo | Orchestrator")
             self.assertEqual((state["version"], state["revision"]), (2, "csv-v1"))
             self.assertEqual(state["phase"], "awaiting_approval")
             self.assertEqual(state["build"]["revision"], state["revision"])

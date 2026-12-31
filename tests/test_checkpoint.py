@@ -58,6 +58,8 @@ class Checkpoint(unittest.TestCase):
         self.file.write_bytes(json.dumps(state).encode())
 
     def run_cli(self, command, *args, event=None, thread=THREAD, fail=False):
+        if command == "apply":
+            args = (*args, "--full")
         before = self.file.read_bytes()
         result = subprocess.run([sys.executable, "-B", str(CLI), command, str(self.project),
                                  *map(str, args)], cwd=self.project.parent, timeout=10,
@@ -76,6 +78,7 @@ class Checkpoint(unittest.TestCase):
     def assert_candidate(self, state):
         self.assertEqual((state["revision"], state["build"]["revision"]), (SHA, SHA))
         self.assertEqual(state["thread_id"], THREAD)
+        self.assertEqual(state["lead"], self.original["lead"])
         self.assertEqual(state["checks"].keys(), self.original["goals"].keys())
         self.assertTrue(all(check.strip() for check in state["checks"].values()))
 
@@ -154,6 +157,18 @@ class Checkpoint(unittest.TestCase):
         for op in ("approve", "reject"):
             self.run_cli("apply", 7, event=dict(REPLY, op=op), fail=True)
         self.assertEqual(self.run_cli("migrate", 7)["approval"], approved["approval"])
+
+    def test_older_approval_preserves_preexisting_orchestrator_named_reviewer(self):
+        approved = checkpoint(approved=True)
+        approved["tasks"]["verify"]["soft"] = "Orchestrator"
+        approved["used"].append("orchestrator")
+        self.write(approved)
+        before = self.file.read_bytes()
+        shown = self.run_cli("show")
+        self.assertEqual(shown["tasks"]["verify"]["soft"], "Orchestrator")
+        self.assertEqual(shown["approval"], approved["approval"])
+        self.assertEqual(self.file.read_bytes(), before)
+        self.run_cli("apply", 7, event=REPLY, fail=True)
 
     def test_approved_state_requires_an_actual_reply(self):
         state = checkpoint(approved=True)

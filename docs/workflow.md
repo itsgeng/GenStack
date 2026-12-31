@@ -1,8 +1,8 @@
 # GenStack workflow
 
-Each project opens in a fresh Max Lead thread. A Light agent opens and verifies the [live dashboard](../genstack/references/dashboard.md) while the Lead plans the work. Revisions stay in that thread.
+Each project opens in a fresh Orchestrator thread at Max reasoning. A Light agent opens and verifies the [live dashboard](../genstack/references/dashboard.md) while the Orchestrator plans the work. Revisions stay in that thread.
 
-The three worker and reviewer pairs below illustrate how the swarm scales. The Lead chooses High, Extra High or Max reasoning for each worker and Hard reviewer based on task complexity. A failed check sends only the affected task back for repair.
+The three worker and reviewer pairs below illustrate how the swarm scales. The Orchestrator chooses High, Extra High or Max reasoning for each worker and Hard reviewer based on task complexity. A failed check reopens the affected task. A revision also reopens tasks that depend on the changed work.
 
 ```mermaid
 ---
@@ -21,7 +21,7 @@ config:
     padding: 9
 ---
 flowchart TD
-  U["Target baseline"] --> L["Lead thread · Max<br/>Research, roadmap, checks and ETAs"]
+  U["Target baseline"] --> L["Orchestrator · Max<br/>Plan checks and schedule wake-ups"]
   L -.-> M["Live dashboard<br/>Light agent"]
   L --> swarm["Agent swarm"]
   swarm --> W1["Worker 1 · High"]
@@ -33,29 +33,34 @@ flowchart TD
   S1 --> V{"Soft verdict<br/>for this task"}
   S2 --> V
   S3 --> V
-  V -->|Fail| R["Repair and retest"]
-  R -->|Recheck| swarm
+  V -->|Fail| R{"Retry with<br/>this pair?"}
+  R -->|Yes, repair and retest| swarm
+  R -->|No| D{"Orchestrator<br/>decision"}
   V -->|Unclear| H["Fresh Hard audit"]
   H -->|Fail| R
-  H -->|Unclear| D{"Lead decision"}
-  D -->|New approach| R
-  D -->|History too long| X["Retire pair and send a short handoff"]
-  X --> R
+  H -->|Unclear| D
+  D -->|At task limit| T["Replan or pause"]
+  D --> X["Try a new approach<br/>or replace the pair"]
+  X -->|Repair and retest| swarm
   V -->|Pass| P{"All parts passed?"}
   H -->|Pass| P
   P -->|No| swarm
-  P -->|Yes| B["Lead assembles, builds and runs the result"]
+  P -->|Yes| B["Orchestrator assembles,<br/>builds and runs the result"]
   B --> I["A fresh pair tests the exact build"]
-  I -->|Failure| L
+  I -->|Failed build| L
   I -->|Pass| A{"User reviews the build,<br/>evidence and alternatives"}
-  A -->|Revisions| L
+  A -->|Revise affected tasks| L
   A -->|Explicit approval| C["Complete"]
   classDef role fill:#161b22,color:#f0f6fc,stroke:#8b949e,stroke-width:1px
-  classDef lead fill:#f0f6fc,color:#0d1117,stroke:#f0f6fc,stroke-width:1px
-  class U,M,swarm,W1,W2,W3,S1,S2,S3,V,R,H,X,P,I,A role
-  class L,D,B,C lead
+  classDef orchestrator fill:#f0f6fc,color:#0d1117,stroke:#f0f6fc,stroke-width:1px
+  class U,M,swarm,W1,W2,W3,S1,S2,S3,V,R,H,T,X,P,I,A role
+  class L,D,B,C orchestrator
 ```
 
-The Lead wakes on completion or at the earliest useful ETA, revisits uncertain claims and records design choices throughout the run. A long, unsuccessful task gets a fresh pair even after a clear failure. Silence at the approval step leaves the current revision open.
+The Orchestrator uses a timed wait for short tasks. It requests a [verified heartbeat](../genstack/references/codex.md#wake-procedure) for waits of five minutes or longer, or before ending a turn with work outstanding. It cancels the timer when work pauses or reaches user review.
+
+A repair needs a changed revision or fresh evidence. Repeated failures or a long, unsuccessful history call for a fresh pair and a short handoff. The default limit is six attempts per task across pairs. At the limit, the Orchestrator replans or pauses.
+
+When the scope of a revision is known, the Orchestrator [verifies independent results](../genstack/references/ledger.md) before reusing them. If the impact is unclear, it rechecks everything. Every rebuilt deliverable gets a fresh integration check. Only explicit user approval closes the project.
 
 [GitHub diagram](workflow.svg) · [Square diagram](genstack.svg) · [Dark version](genstack-dark.svg) · [Worked example](../examples/walkthrough.md)

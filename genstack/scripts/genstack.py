@@ -8,6 +8,14 @@ import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+# The standalone CLI and the offline builder both load these bundled helpers.
+if __package__:
+    from . import retries, rework, wakes
+else:
+    import retries
+    import rework
+    import wakes
+
 
 def require(condition, reason):
     if not condition:
@@ -34,11 +42,26 @@ def deadline(event, at):
     return (at + timedelta(seconds=seconds)).isoformat()
 
 
+def orchestrator_ids(state):
+    """Keep the original thread title and any IDs assigned before the role rename."""
+    title = string(state, "lead")
+    current = state["name"] + " | Orchestrator"
+    reserved = {"lead", title.strip().casefold(), (state["name"] + " | Lead Agent").casefold()}
+    if title == current:
+        reserved.add("orchestrator")
+    elif state.get("thread_id"):
+        # Older runs may already have a worker or thread named orchestrator.
+        reserved.update({"orchestrator", current.casefold()}.difference(state["used"]))
+    return reserved
+
+
 def fresh(state, event, *roles):
     ids = fields(event, *roles)
+    reserved = orchestrator_ids(state)
     for name in ids.values():
         key = name.strip().casefold()
-        require(key not in state["used"], "Use a fresh, distinct agent ID for " + name)
+        require(key not in state["used"] and key not in reserved,
+                "Use a fresh, distinct agent ID for " + name)
         state["used"].append(key)
     return ids
 
@@ -55,14 +78,16 @@ def create(name, baseline, launcher):
             and not re.fullmatch(r"(?i)(?:con|prn|aux|nul|com\d|lpt\d)(?:\..*)?", name),
             "Give a short, safe project name without a path")
     require(baseline.strip() and baseline.strip() != "[Target Baseline]", "Provide a target")
-    return dict(name=name, lead=name + " | Lead Agent", baseline=baseline,
-                schema_version=2, launcher_id=launcher, thread_id=None,
-                phase="launching", cycle=1, version=0, tasks={}, decisions=[],
-                feedback=[], task_ids=[], used=["lead", (name + " | lead agent").casefold()], history=[])
+    state = dict(name=name, lead=name + " | Orchestrator", baseline=baseline,
+                 schema_version=2, launcher_id=launcher, thread_id=None,
+                 phase="launching", cycle=1, version=0, tasks={}, decisions=[],
+                 feedback=[], task_ids=[], history=[])
+    state["used"] = sorted(orchestrator_ids(state))
+    return state
 
 
 def bind(state, thread_id, launcher=None):
-    require(not state.get("thread_id"), "This project already has a Lead thread")
+    require(not state.get("thread_id"), "This project already has an Orchestrator thread")
     if state.get("launcher_id"):
         require(not launcher or launcher == state["launcher_id"], "Wrong launcher")
         launcher = state["launcher_id"]
@@ -147,6 +172,7 @@ def migrate_receipts(state):
 
 
 def check_candidate(state):
+    rework.check(state)
     revision = string(state, "revision")
     build = state["build"]
     goals, checks = state["goals"], state["checks"]
@@ -165,7 +191,7 @@ def check_candidate(state):
             "Missing integration evidence for this revision")
     roles = [string(t, role).strip().casefold() for t in tasks
              for role in ("worker", "soft", "hard") if role != "hard" or role in t]
-    reserved = {"lead", string(state, "lead").strip().casefold()}
+    reserved = orchestrator_ids(state)
     reserved.update(state[k].strip().casefold() for k in ("launcher_id", "thread_id") if state.get(k))
     require(len(roles) == len(set(roles)) and reserved.isdisjoint(roles),
             "Expected independent worker and reviewer IDs")
@@ -201,7 +227,7 @@ def load_checkpoint(raw):
         state["schema_version"] = 2
     if state.get("launcher_id") and state.get("thread_id"):
         require(string(state, "launcher_id").strip().casefold() != string(state, "thread_id").strip().casefold(),
-                "The Lead needs a different thread from the launcher")
+                "The Orchestrator needs a different thread from the launcher")
     if state["phase"] in ("awaiting_approval", "approved") or state.get("previous") == "awaiting_approval":
         check_candidate(state)
     return state, legacy
@@ -222,12 +248,6 @@ def verify_file(folder, build):
     require(digest.hexdigest() == build["sha256"], "The build changed since verification")
 
 
-def withdraw(state):
-    state.update(tasks={}, phase="planning")
-    for key in ("revision", "checks", "build", "approval", "roadmap", "milestones", "step"):
-        state.pop(key, None)
-
-
 def effort(event, key="effort", default="high"):
     value = event.get(key, default)
     require(value in ("high", "xhigh", "max"), f"Use high, xhigh or max for {key}")
@@ -240,9 +260,13 @@ def apply(state, event, at):
     op = string(event, "op")
     phase = state["phase"]
     tasks = state["tasks"]
+    if op == "wake":
+        wakes.record(state, event, at)
+        return
     require(phase != "approved", "This revision is closed")
     if phase == "paused":
         require(op == "resume", "Resume before updating a paused run")
+        require(not state.get("heartbeat"), "Confirm the paused timer's cancellation before resuming")
         state["phase"] = state.pop("previous")
         state.pop("blocker")
         return
@@ -264,7 +288,7 @@ def apply(state, event, at):
         return
     if op == "replan" and phase in ("working", "awaiting_approval"):
         state["change"] = string(event, "reason")
-        withdraw(state)
+        rework.withdraw(state, event)
         if phase == "awaiting_approval":
             state["cycle"] += 1
         return
@@ -282,7 +306,7 @@ def apply(state, event, at):
         state["feedback"].append(dict(reply, cycle=state["cycle"],
                                       feedback=event.get("feedback", "")))
         state["cycle"] += 1
-        withdraw(state)
+        rework.withdraw(state, event)
         return
     if op == "plan":
         require(phase == "planning", "Use replan to reopen an active plan")
@@ -297,6 +321,8 @@ def apply(state, event, at):
             require(isinstance(steps, list) and steps and all(isinstance(m, str) and m.strip() for m in steps),
                     "Give ordered milestone names")
             state.update(milestones=steps, step=0)
+        state["max_attempts"] = retries.limit(event, state)
+        rework.plan(state, event)
         state.update(phase="working", goals=goals, roadmap=string(event, "roadmap"))
         return
     require(phase == "working", "Record a plan first")
@@ -307,10 +333,21 @@ def apply(state, event, at):
         state["step"] = step
         return
     if op == "build":
-        require(string(event, "by") == "lead", "The Lead must assemble and check the build")
+        rework.check(state)
+        author = string(event, "by")
+        require(author in ("orchestrator", "lead"), "The Orchestrator must assemble and check the build")
+        require(author in orchestrator_ids(state),
+                "This project already assigned that ID. Use 'lead' for the Orchestrator build.")
         parts = {k: t for k, t in tasks.items() if not t["integration"]}
         require(parts and all(t["phase"] == "passed" for t in parts.values()),
                 "All component tasks must pass before assembly")
+        previous = state.get("build", {})
+        if any(t["integration"] and (t.get("retry") or t.get("attempt", 1) > 1
+                                    or t["phase"] == "lead") for t in tasks.values()):
+            require(event.get("revision") != previous.get("revision") and
+                    (not previous.get("sha256") or
+                     (event.get("sha256") and event["sha256"] != previous["sha256"])),
+                    "A failed integration needs a changed build or a new test on the existing pair")
         state["build"] = fields(event, "revision", "evidence")
         if "file" in event or "sha256" in event:
             state["build"].update(fields(event, "file", "sha256"))
@@ -322,12 +359,13 @@ def apply(state, event, at):
         require(not any(t["integration"] for t in tasks.values()),
                 "Replan before adding work during integration")
         if op == "integrate":
-            require("build" in state, "Record a verified Lead build first")
+            require("build" in state, "Record a verified Orchestrator build first")
         else:
             require("build" not in state, "Use replan before changing the assembled work")
         tasks[key] = dict(goal=string(event, "goal"), phase="worker",
                           attempt=1, integration=op == "integrate", effort=effort(event),
                           eta=deadline(event, at), **fresh(state, event, "worker", "soft"))
+        rework.assign(state, event)
         state["task_ids"].append(key)
         return
     require(key in tasks, "No such active task")
@@ -337,11 +375,12 @@ def apply(state, event, at):
             and event["attempt"] == task["attempt"],
             "Passed task or stale attempt")
     if op == "eta":
-        require(stage != "lead", "Lead action is due now")
+        require(stage != "lead", "Orchestrator action is due now")
         task["eta"] = deadline(event, at)
         return
     if op in ("replace", "continue"):
         require(op == "replace" or stage == "lead", "Continue only after escalation")
+        retries.restart(state, task, event)
         if op == "replace":
             task.update(fresh(state, event, "worker", "soft"))
             task["effort"] = effort(event, default=task.get("effort", "high"))
@@ -353,13 +392,14 @@ def apply(state, event, at):
         task.pop("hard", None)
         task.pop("hard_effort", None)
         return
-    require(stage != "lead", "Lead must choose continue or replace")
+    require(stage != "lead", "The Orchestrator must choose continue or replace")
     require(string(event, "by") == task[stage], "Wrong agent for this stage")
     if op == "submit":
         require(stage == "worker", "Awaiting a reviewer")
+        retries.submission(task, event)
         if task["integration"]:
             require(string(event, "revision") == state["build"]["revision"],
-                    "Verify the exact Lead build")
+                    "Verify the exact Orchestrator build")
         task.update(phase="soft", eta=deadline(event, at),
                     **fields(event, "revision", "evidence"))
         return
@@ -367,6 +407,9 @@ def apply(state, event, at):
     require(string(event, "revision") == task["revision"], "Review the current revision")
     verdict = string(event, "verdict")
     task.update(finding=string(event, "evidence"), verdict=verdict, reviewed_by=stage)
+    if verdict == "FAIL" or (stage == "hard" and verdict == "UNDECIDED"):
+        if retries.escalate(state, task):
+            return
     if verdict == "PASS":
         if task["integration"]:
             checks = event.get("checks")
@@ -390,23 +433,63 @@ def apply(state, event, at):
         raise ValueError("Expected PASS, FAIL or UNDECIDED")
 
 
-def summary(state):
-    visible = {k: v for k, v in state.items() if k not in ("used", "task_ids", "history")}
-    visible["next_wake_utc"] = None
+def routing(state):
+    wake = wakes.plan(state, now())
+    result = dict(version=state["version"], cycle=state["cycle"], phase=state["phase"],
+                  next_wake_utc=wake["due_utc"], wake=wake)
     if not state.get("thread_id"):
-        visible["next_action"] = "Bind the verified Lead thread before any work"
+        result["next_action"] = "Bind the verified Orchestrator thread before any work"
     elif state["phase"] == "working":
-        tasks = list(state["tasks"].values())
-        due = [t["eta"] for t in tasks if t["eta"]]
-        if any(t["phase"] == "lead" for t in tasks):
-            visible["next_action"] = "Lead chooses continue or replace now"
-        elif not due:
-            visible["next_action"] = ("Assign the integration pair" if "build" in state else
-                                      "Lead assembles and checks the build" if tasks else
-                                      "Assign the first pair")
-        else:
-            visible["next_wake_utc"] = min(due)
+        tasks = state["tasks"].values()
+        actions = [t.get("retry_action") for t in tasks if t["phase"] == "lead"]
+        if "replan" in actions:
+            result["next_action"] = "The Orchestrator must replan the blocked work or pause it"
+        elif "replace" in actions:
+            result["next_action"] = "The Orchestrator must replace the stuck pair with a new approach"
+        elif actions:
+            result["next_action"] = "The Orchestrator chooses continue or replace now"
+        elif state.get("rework", {}).get("pending"):
+            result["next_action"] = "Assign pending replacements as dependencies pass"
+        elif not wake["due_utc"]:
+            result["next_action"] = ("Assign the integration pair" if "build" in state else
+                                     "The Orchestrator assembles and checks the build" if tasks else
+                                     "Assign the first pair")
+    return result
+
+
+def summary(state):
+    visible = {k: v for k, v in state.items() if k not in ("used", "task_ids", "history", "wake_requested")}
+    visible.update(routing(state))
     return visible
+
+
+def receipt(state, changed=False):
+    """A bounded readback for routine dispatch. Evidence stays in the full ledger."""
+    result = routing(state)
+    tasks = state["tasks"]
+    result["passed"] = sum(t["phase"] == "passed" for t in tasks.values())
+    result["total"] = len(tasks)
+    if changed:
+        events = state["history"][-1]["events"]
+        ids = dict.fromkeys(e["id"] for e in events if e["op"] in
+                            ("assign", "integrate", "submit", "review", "continue", "replace", "eta"))
+        result["changed"] = {k: tasks[k]["phase"] if k in tasks else "withdrawn"
+                             for k in list(ids)[:8]}
+        if len(ids) > 8:
+            result["more"] = len(ids) - 8
+    if "build" in state:
+        result["revision"] = state["build"]["revision"]
+    if state.get("blocker"):
+        result["blocker"] = state["blocker"][:180]
+    attention = {k: t.get("retry_action", "decide") for k, t in tasks.items() if t["phase"] == "lead"}
+    if attention:
+        result["attention"] = dict(list(attention.items())[:8])
+        result["attention_count"] = len(attention)
+    scope = state.get("rework")
+    if scope:
+        result["rework"] = dict(kept=len(scope["kept"]), pending=len(scope["pending"]),
+                                next_ids=scope["pending"][:8])
+    return result
 
 
 def save(path, state):
@@ -427,7 +510,7 @@ def render_dashboard(folder, state):
     """A failed projection must never undo a committed ledger event."""
     try:
         from dashboard import publish
-        publish(folder, state)
+        publish(folder, state, wake=wakes.plan(state, now()))
     except (OSError, ImportError, ValueError, KeyError, TypeError) as exc:
         print(f"Dashboard unavailable ({exc}). Checkpoint saved. Retry with dashboard PROJECT.",
               file=sys.stderr)
@@ -442,8 +525,8 @@ def read_events(source):
         batch = [batch]
     require(batch, "Empty batch")
     if len(batch) > 1:
-        require(not any(isinstance(e, dict) and e.get("op") in ("approve", "reject")
-                        for e in batch), "Record the user reply as a separate event")
+        require(not any(isinstance(e, dict) and e.get("op") in ("approve", "reject", "wake")
+                        for e in batch), "Record each user reply or wake receipt separately")
     return batch
 
 
@@ -471,8 +554,8 @@ def update(path, args):
         if args.cmd == "bind":
             batch = [bind(state, thread, args.launcher_id)]
         else:
-            require(state.get("thread_id"), "Bind the verified Lead thread before any work")
-            require(thread == state["thread_id"], "Only the bound Lead thread can update this project")
+            require(state.get("thread_id"), "Bind the verified Orchestrator thread before any work")
+            require(thread == state["thread_id"], "Only the bound Orchestrator thread can update this project")
             if args.cmd == "migrate" and not legacy:
                 return state
             for event in batch:
@@ -484,9 +567,13 @@ def update(path, args):
         if legacy:
             backup_original(path, raw, state["version"])
             batch.insert(0, dict(op="migrate", schema_version=2))
+        wakes.checkpoint(state, at)
         state["version"] += 1
         state["history"].append(dict(at=at.isoformat(), events=batch))
         save(path, state)
+        # Confirm the committed snapshot under the writer lock. Do not echo it to the model.
+        if json.loads(path.read_bytes()) != state:
+            raise ValueError("Could not confirm the saved checkpoint. Inspect show before retrying")
         if state.get("thread_id"):
             render_dashboard(path.parent, state)
         return state
@@ -501,11 +588,18 @@ def main():
     for arg in ("parent", "name", "baseline"):
         init.add_argument(arg)
     init.add_argument("--launcher-id", help="Original thread when CODEX_THREAD_ID is unavailable")
-    commands.add_parser("show", help="Read a checkpoint without writing").add_argument("project")
+    show = commands.add_parser("show", help="Read a checkpoint without writing")
+    show.add_argument("project")
+    detail = show.add_mutually_exclusive_group()
+    detail.add_argument("--compact", action="store_true", help="Print just routing, counts and wake status")
+    detail.add_argument("--task", help="Inspect one task by ID")
+    wake = commands.add_parser("wake", help="Compute the current host action without scheduling or writing")
+    wake.add_argument("project")
+    wake.add_argument("--leaving", action="store_true", help="Request a heartbeat even for a short ETA")
     viewer = commands.add_parser("dashboard", help="Refresh the dashboard without changing state")
     viewer.add_argument("project")
     viewer.add_argument("--open", action="store_true", help="Open the view in your browser")
-    for name, help_text in (("bind", "Register the new Lead thread once"),
+    for name, help_text in (("bind", "Register the new Orchestrator thread once"),
                             ("migrate", "Back up and upgrade a legacy checkpoint"),
                             ("apply", "Read one JSON event or an array from stdin or --file")):
         command = commands.add_parser(name, help=help_text)
@@ -516,6 +610,7 @@ def main():
             command.add_argument("--launcher-id", help="Verified launcher for older unbound projects")
         if name == "apply":
             command.add_argument("--file", type=Path)
+            command.add_argument("--full", action="store_true", help="Return the full show result")
     args = parser.parse_args()
     if args.cmd == "init":
         state = create(args.name, args.baseline, actor(args.launcher_id))
@@ -532,7 +627,7 @@ def main():
             lock.open("x").close()
             try:
                 state = load_checkpoint(path.read_bytes())[0]
-                require(state.get("thread_id"), "Bind a Lead before starting the dashboard")
+                require(state.get("thread_id"), "Bind an Orchestrator before starting the dashboard")
                 require(render_dashboard(path.parent, state), "Could not refresh the dashboard")
             finally:
                 lock.unlink()
@@ -543,8 +638,23 @@ def main():
                 if not webbrowser.open(html.as_uri()):
                     print("No browser available. Open the local path above.", file=sys.stderr)
             return
-        state = load_checkpoint(path.read_bytes())[0] if args.cmd == "show" else update(path, args)
-    print(json.dumps(dict(summary(state), project=str(folder.resolve())), indent=2))
+        if args.cmd in ("show", "wake"):
+            state = load_checkpoint(path.read_bytes())[0]
+        else:
+            state = update(path, args)
+    if args.cmd == "wake":
+        result = wakes.instructions(state, now(), args.leaving)
+    elif args.cmd == "apply" and not args.full:
+        result = receipt(state, changed=True)
+    elif args.cmd == "show" and (args.compact or args.task is not None):
+        result = receipt(state)
+        if args.task is not None:
+            require(args.task in state["tasks"], "No such active task")
+            result.update(id=args.task, task=state["tasks"][args.task])
+    else:
+        print(json.dumps(dict(summary(state), project=str(folder.resolve())), indent=2))
+        return
+    print(json.dumps(result, separators=(",", ":")))
 
 
 if __name__ == "__main__":

@@ -22,8 +22,8 @@ def replay():
 
         initial = run("demo-launcher", "init", work, "CsvDemo", TARGET)
         project = initial["project"]
-        bound = run("demo-lead", "bind", project, initial["version"])
-        return run("demo-lead", "apply", project, bound["version"], "--file", HERE / "events.json")
+        bound = run("demo-orchestrator", "bind", project, initial["version"])
+        return run("demo-orchestrator", "apply", project, bound["version"], "--full", "--file", HERE / "events.json")
 
 
 if __name__ == "__main__":

@@ -82,6 +82,43 @@ class DashboardTests(unittest.TestCase):
         self.assertIn("🎵", script)
         self.assertEqual(self.read_data()["roadmap"], self.state["roadmap"])
 
+    def test_wake_projection_uses_only_public_plan_fields(self):
+        self.state["heartbeat"] = {"id": "private", "scheduled_utc": "private"}
+        public = dict(action="scheduled", due_utc="2026-01-01T01:00:00+00:00",
+                      scheduled_utc="2026-01-01T00:59:48Z")
+        plan = dict(public, id="private", thread_id="private", prompt="private",
+                    reason="private", timeout_ms=91000, evidence=["private"])
+        dashboard.publish(self.folder, self.state, wake=plan)
+        self.assertEqual(self.read_data()["wake"], public)
+        self.assertNotIn("private", self.data.read_text(encoding="utf-8"))
+        self.assertNotIn("wake", dashboard.snapshot(self.state))
+        for action in ("wait", "arm", "replace", "cancel", "check", "stop"):
+            wake = dict(action=action, due_utc=None)
+            self.assertEqual(dashboard.snapshot(self.state, wake=wake)["wake"], wake)
+        plan.update(due_utc="private", scheduled_utc={"id": "private"})
+        self.assertEqual(dashboard.snapshot(self.state, wake=plan)["wake"],
+                         dict(action="scheduled", due_utc=None, scheduled_utc=None))
+        plan["action"] = "private"
+        self.assertNotIn("wake", dashboard.snapshot(self.state, wake=plan))
+
+    def test_retry_and_reuse_are_scoped_to_current_task_phase(self):
+        task = self.state["tasks"]["demo"]
+        task.update(phase="lead", retry_action="replace", retry_reason="private",
+                    retry=dict(failed=["private"]), next_step="private")
+        self.state["tasks"].update(
+            second=dict(task, retry_action="replan"),
+            other=dict(task, retry_action="private"),
+            kept=dict(task, phase="passed", reuse={"evidence": "private"}),
+            fresh=dict(task, phase="passed"))
+        self.state["rework"] = dict(kept=["kept", "demo", "private"], candidates={"private": task})
+        dashboard.publish(self.folder, self.state)
+        view = self.read_data()
+        self.assertNotIn("private", json.dumps(view))
+        self.assertNotIn("rework", view)
+        self.assertEqual({t["id"]: t["retry_action"] for t in view["tasks"] if "retry_action" in t},
+                         {"demo": "replace", "second": "replan"})
+        self.assertEqual([t["id"] for t in view["tasks"] if t.get("reused")], ["kept"])
+
     def test_refresh(self):
         ledger = self.folder / "state.json"
         ledger.write_bytes(b"private")

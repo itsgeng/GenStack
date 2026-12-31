@@ -10,11 +10,11 @@ From the repository root, run the [offline replay](replay.py) with Python 3.9 or
 python examples/replay.py
 ```
 
-The script gives its subprocesses two simulated thread IDs. In a live project, the launcher and the new Lead each run their own commands from separate threads.
+The script gives its subprocesses two simulated thread IDs. In a live project, the launcher and the new Orchestrator each run their own commands from separate threads.
 
 1. The launcher runs `init` to create `CsvDemo` in phase `launching` at version `0`.
-2. The Lead runs `bind` to claim the project and begin planning at version `1`.
-3. The same Lead runs `apply` with the [event batch](events.json), advancing the ledger to version `2`.
+2. The Orchestrator runs `bind` to claim the project and begin planning at version `1`.
+3. The same Orchestrator runs `apply` with the [event batch](events.json), advancing the ledger to version `2`.
 
 Look for `phase` set to `awaiting_approval`, `revision` set to `csv-v1` and `next_wake_utc` set to `null` in the printed JSON. The script removes the temporary project automatically, so you can rerun the example.
 
@@ -22,7 +22,7 @@ Look for `phase` set to `awaiting_approval`, `revision` set to `csv-v1` and `nex
 
 The Soft reviewer sees an extra line in the output. Is it another record or part of a quoted note? The reviewer marks the result `UNDECIDED`. A fresh Hard reviewer parses the output and confirms that the note still contains its line break.
 
-Once both components pass, the Lead connects the CSV reader, duplicate filter and writer. A fresh integration pair checks the exact build, including a header-only file.
+Once both components pass, the Orchestrator connects the CSV reader, duplicate filter and writer. A fresh integration pair checks the exact build, including a header-only file.
 
 ## Example handoff
 
@@ -32,4 +32,4 @@ Once both components pass, the Lead connects the CSV reader, duplicate filter an
 >
 > **Awaiting your approval.** Do you approve csv-v1, or what would you like changed?
 
-In a real run, attach the build and evidence. Only after an explicit reply should the Lead record `approve` or `reject` with the current `revision`, `cycle` and a `user_ref` pointing to that reply. Include requested changes in `feedback` on rejection. Silence leaves the project open.
+In a real run, attach the build and evidence. Only after an explicit reply should the Orchestrator record `approve` or `reject` with the current `revision`, `cycle` and a `user_ref` pointing to that reply. Include requested changes in `feedback` on rejection. Silence leaves the project open.
