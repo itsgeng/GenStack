@@ -2,9 +2,9 @@
 import json
 
 if __package__:
-    from .test_ledger import CHECKS, PLAN, LedgerFixture, assign, build, review, submit
+    from .test_ledger import CHECKS, PLAN, LedgerFixture, assign, build, final_review, integration_submit, review, submit
 else:
-    from test_ledger import CHECKS, PLAN, LedgerFixture, assign, build, review, submit
+    from test_ledger import CHECKS, PLAN, LedgerFixture, assign, build, final_review, integration_submit, review, submit
 
 
 def replace(attempt, reason):
@@ -124,9 +124,9 @@ class Retries(LedgerFixture):
 
     def test_integration_repair_needs_fresh_evidence_on_the_exact_build(self):
         self.change(PLAN, assign(), submit(), review(), build(), assign("I", integrate=True),
-                    submit("I"), review("I", verdict="FAIL", evidence="Test incomplete", eta_s=10))
-        self.change(submit("I", attempt=2), fail=True)
-        self.change(submit("I", attempt=2, version="v2", evidence="Additional tests"), fail=True)
-        self.change(submit("I", attempt=2, evidence="Additional tests"),
-                    review("I", attempt=2, checks=CHECKS))
+                    integration_submit("I"), review("I", verdict="FAIL", evidence="Test incomplete", eta_s=10))
+        self.change(integration_submit("I", attempt=2), fail=True)
+        self.change(integration_submit("I", attempt=2, version="v2", evidence="Additional tests"), fail=True)
+        self.change(integration_submit("I", attempt=2, evidence="Additional tests"),
+                    review("I", attempt=2, checks=CHECKS), *final_review(attempt=2))
         self.assertEqual(self.state["phase"], "awaiting_approval")

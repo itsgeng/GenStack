@@ -119,6 +119,35 @@ class DashboardTests(unittest.TestCase):
                          {"demo": "replace", "second": "replan"})
         self.assertEqual([t["id"] for t in view["tasks"] if t.get("reused")], ["kept"])
 
+    def test_final_review_exposes_roles_without_review_evidence(self):
+        task = self.state["tasks"]["demo"]
+        first = dict(stage="soft", by=task["soft"], effort="low", checks={"case": "private"},
+                     evidence="private", revision="private")
+        del task["hard"]
+        task.update(first_review=first, phase="lead", retry_action="challenge", verdict="PASS",
+                    observations={"case": "private"}, final_checks={"case": "private"})
+        self.state["tasks"].update(
+            active=dict(task, phase="hard", hard="Fresh reviewer", hard_effort="max",
+                        first_review=dict(first, stage="hard", by="Prior auditor", effort="xhigh")),
+            failed=dict(task, hard="Other reviewer", verdict="FAIL", retry_action="rebuild"),
+            legacy=dict(task, first_review=None),
+            component=dict(task, integration=False))
+        dashboard.publish(self.folder, self.state)
+        view = self.read_data()
+        for token in ("private", "first_review", "checks", "observations"):
+            self.assertNotIn(token, json.dumps(view))
+        rows = {row["id"]: row for row in view["tasks"]}
+        self.assertEqual(rows["demo"]["provisional"], "soft")
+        self.assertNotIn("hard", rows["demo"])
+        active = rows["active"]
+        self.assertEqual((active["provisional"], active["provisional_hard"], active["provisional_effort"]),
+                         ("hard", "Prior auditor", "xhigh"))
+        self.assertEqual((active["hard"], active["hard_effort"]), ("Fresh reviewer", "max"))
+        self.assertEqual({k: t["retry_action"] for k, t in rows.items() if "retry_action" in t},
+                         {"demo": "challenge", "failed": "rebuild"})
+        for key in ("legacy", "component"):
+            self.assertNotIn("provisional", rows[key])
+
     def test_refresh(self):
         ledger = self.folder / "state.json"
         ledger.write_bytes(b"private")

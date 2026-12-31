@@ -4,9 +4,9 @@ Author: Geng Li
 
 GenStack takes a lot of inspiration from our overlord [Poteto](https://x.com/poteto)’s [pstack](https://github.com/cursor/plugins/tree/main/pstack). Most of us have weekly usage limits, so I built this to help us get more done before we hit them. It keeps each agent’s context short and saves the heavier reviews for the tricky calls. Hope it helps.
 
-Give an AI agent a target. The Orchestrator plans the work, assigns a worker and reviewer to each task, then **assembles, builds and tests the complete deliverable**. You get the result, the checks and the design choices it made along the way.
+Give GenStack a target. The Orchestrator plans the work, pairs each worker with a reviewer, then **assembles, builds and tests the complete deliverable**. A fresh reviewer tries to find what the first checks missed. If they find a defect, GenStack fixes it and repeats both reviews before handing the result to you.
 
-[Install](#install) · [Start a project](#start-a-project) · [Live dashboard](#live-dashboard) · [Workflow diagram](#how-it-works) · [Wake-ups](#when-the-orchestrator-wakes)
+[Install](#install) · [Start a project](#start-a-project) · [Live dashboard](#live-dashboard) · [Workflow diagram](#how-it-works) · [Final review](#before-genstack-asks-for-approval)
 
 ## Install
 
@@ -65,7 +65,7 @@ A Light agent opens and checks the dashboard when the Orchestrator connects its 
 
 ![Audio Trimmer demo showing the roadmap, worker and reviewer pairs, and live audit status](docs/dashboard.png)
 
-Select a pair to follow its task, or open the **Task board** to see every task by stage. Cards move as the Orchestrator saves progress. Select a card for its agents, reasoning levels and latest verdict. The board flags reused results and tasks that need a new pair or plan. Press `/` to search and `Esc` to go back.
+Select a pair to follow its task, or open the **Task board** to see every task by stage. Cards move as the Orchestrator saves progress. Select a card for its agents, reasoning levels and latest verdict. The board shows when a build needs final review, a repair or a new plan. Press `/` to search and `Esc` to go back.
 
 <details>
 <summary>See the expanded task board</summary>
@@ -83,7 +83,7 @@ For a real run, reopen `.genstack/dashboard.html` at any time. The [local dashbo
 This example shows three tasks running in parallel. Each worker has a dedicated Light reviewer. Follow a failed check through the left branch, an uncertain verdict through the middle, or a passing result down the right.
 
 <p align="center">
-  <img src="docs/workflow.svg" width="720" alt="The Orchestrator starts the dashboard, schedules wake-ups and assigns three worker and reviewer pairs. Failed checks lead to repair, replacement or replanning. Unclear checks escalate to a Hard reviewer. The Orchestrator builds the result, a fresh pair verifies it and the user approves or requests changes.">
+  <img src="docs/workflow.svg" width="720" alt="The Orchestrator researches the target, sets the roadmap, checks and ETAs, then assigns three worker and reviewer pairs. Failed checks lead to repair, replacement or replanning. Unclear checks escalate to a Hard reviewer. The Orchestrator builds the result. A fresh pair verifies it, a new reviewer challenges it, and the user approves or requests changes.">
 </p>
 
 [Editable Mermaid diagram](docs/workflow.md) · [Replay a sample project](examples/walkthrough.md)
@@ -93,15 +93,26 @@ This example shows three tasks running in parallel. Each worker has a dedicated 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/genstack-dark.svg">
-  <img src="docs/genstack.svg" width="760" alt="The Orchestrator schedules wake-ups, pairs each worker with a reviewer and resolves escalations. Revisions reopen affected tasks and their dependents. A new pair tests each build before user review.">
+  <img src="docs/genstack.svg" width="760" alt="The Orchestrator plans the work, pairs each worker with a reviewer and resolves escalations. Revisions reopen affected tasks and their dependents. Every build goes through integration and independent final review.">
 </picture>
 
 </details>
 
-- **Plan.** The Orchestrator researches the target and defines checks for the complete workflow and each subsystem. It schedules check-ins around expected finish times.
+- **Plan.** The Orchestrator researches the target, lays out the roadmap and sets checks and ETAs for each task.
 - **Work in pairs.** Every new task gets a fresh worker and a Light reviewer. The Orchestrator chooses High for well-defined work, Extra High for complex dependencies and Max for the hardest decisions. A failed check goes back for repair. Uncertainty goes to a fresh Hard reviewer at the appropriate level, then to the Orchestrator. The Orchestrator can replace a stuck pair with a short handoff.
-- **Build.** The Orchestrator connects the pieces, resolves gaps and runs the result. A fresh pair checks the exact build. Changes trigger another build and another check.
+- **Build.** The Orchestrator connects the pieces, resolves gaps and runs the result. A fresh pair checks the exact build. Its pass triggers an independent final review.
+- **Review again.** A fresh reviewer gets the original brief and any previous complaints. They try a different way to expose a defect in each user-facing outcome. A failure sends the work back for repair, a new build and fresh reviews. Uncertainty triggers further testing.
 - **Decide.** Review the result, evidence, limitations and alternatives considered. Request changes to restart the loop in the same project. Only your explicit approval closes it.
+
+### Before GenStack asks for approval
+
+A valid WAV can still clip the first note. A screenshot can look right while the keyboard controls fail. GenStack separates technical checks from direct tests of what the user sees, hears or does. The Orchestrator records a rejection condition for each important case, including past feedback, and keeps testing until those checks pass or it reaches a real blocker.
+
+The first integration pass is provisional. A new reviewer at High reasoning or above gets the brief and previous user feedback without the earlier verdicts. They try a different test for each user-facing requirement. A failed build must change before it can go through both reviews again. Only you can approve the result.
+
+The [local ledger](genstack/references/ledger.md#independent-final-review) records who inspected the build, which tests they tried and what they observed. It blocks incomplete reviews. Judgment still depends on the reviewers and their access to the actual work.
+
+**Upgrading an existing project?** New plans use these review rules automatically. Existing plans keep their original records until the Orchestrator replans in the same thread.
 
 ## How GenStack limits repeat work
 
@@ -109,15 +120,15 @@ This example shows three tasks running in parallel. Each worker has a dedicated 
 - **Scoped revisions.** If you ask the trimmer to snap cuts to zero crossings, GenStack rechecks how it selects, previews and exports the clip. An independent keyboard shortcut can keep its passing review if the Orchestrator verifies its revision, inputs, dependencies and checks. When the impact is unclear, GenStack rechecks everything. A fresh pair always tests the rebuilt app.
 - **Retry limits.** A repair needs a changed revision or new evidence. Repeated findings, two inconclusive Hard reviews or three unsuccessful attempts with one pair trigger a replacement. The default limit is six attempts per task across pairs. At the limit the Orchestrator replans or pauses.
 
-## When the Orchestrator wakes
+## How the Orchestrator tracks ETAs
 
-For short tasks, the Orchestrator stays in the current turn and waits for a completion or the earliest ETA. If the next check is **five minutes or more** away, or the turn is about to end with work outstanding, it requests one scheduled wake-up in the same thread.
+For short tasks, the Orchestrator stays in the current turn and waits for a completion or the earliest ETA. If the next check is **five minutes or more** away, or the turn is about to end with work outstanding, it requests one scheduled check in the same thread.
 
-On supported hosts, the dashboard shows **Heartbeat scheduled** only after the Orchestrator verifies the timer, thread and next run. If scheduling is unavailable, it reports the limitation and uses timed waits while the session stays active. Wakes stop when the project pauses, reaches user review or finishes. See the [Codex wake procedure](genstack/references/codex.md#wake-procedure).
+On supported hosts, the dashboard shows **Heartbeat scheduled** only after the Orchestrator verifies the timer, thread and next run. If scheduling is unavailable, it reports the limitation and uses timed waits while the session stays active. Scheduled checks stop when the project pauses, reaches user review or finishes. See the [Codex scheduling instructions](genstack/references/codex.md#wake-procedure).
 
 ## What the host supplies
 
-GenStack is a portable set of instructions. It needs a separate Orchestrator chat for each project. If you open one manually, paste the full handoff there and designate it as the Orchestrator. The host controls reasoning levels, independent agents and scheduled wake-ups. Without independent agents, the Orchestrator labels self-checks and leaves independent review open. Parallel agents use additional tokens. Set any time or usage limits in the target.
+GenStack is a portable set of instructions. It needs a separate Orchestrator chat for each project. If you open one manually, paste the full handoff there and designate it as the Orchestrator. The host controls reasoning levels, independent agents and scheduled checks. Without independent agents, the Orchestrator labels self-checks and leaves independent review open. Parallel agents use additional tokens. Set any time or usage limits in the target.
 
 The [local ledger](genstack/references/ledger.md) uses Python 3.9+ to bind a project to its Orchestrator thread and record assignments, evidence, revisions and approval. It can read older SHA-256 handoffs and backs them up before upgrading. Keep run data private.
 

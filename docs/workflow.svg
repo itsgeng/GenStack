@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1040" width="720" height="1040" role="img" aria-labelledby="title description">
   <title id="title">GenStack workflow</title>
-  <desc id="description">The Orchestrator works in a fresh thread at Max reasoning, starts the live dashboard with a Light agent and assigns parallel tasks to High, Extra High or Max workers, each paired with a Light Soft auditor. Unclear verdicts go to a fresh Hard auditor and then the Orchestrator. The Orchestrator schedules wake-ups for long waits or before going idle. A failed task returns to its pair when a retry is justified. Otherwise the Orchestrator changes approach, replaces the pair or replans at the task limit. A fresh pair checks the assembled build. Revisions reopen affected tasks and their dependents. Only the user can approve the result.</desc>
+  <desc id="description">The Orchestrator works in a fresh thread at Max reasoning, starts the live dashboard with a Light agent and assigns parallel tasks to High, Extra High or Max workers, each paired with a Light Soft auditor. Unclear verdicts go to a fresh Hard auditor and then the Orchestrator. The Orchestrator researches the target, lays out the roadmap and sets checks and ETAs. A failed task returns to its pair when a retry is justified. Otherwise the Orchestrator changes approach, replaces the pair or replans at the task limit. A fresh pair checks the assembled build. An independent final reviewer challenges it before user review. Defects require repair, a changed build and new reviews. Revisions reopen affected tasks and their dependents. Only the user can approve the result.</desc>
   <defs>
     <style>
       text {font: 14px -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; fill: #f0f6fc; text-anchor: middle}
@@ -42,9 +42,9 @@
     <path d="M64 601H49Q30 601 30 582V188Q30 159 59 159H261Q277 159 277 172"/>
     <path d="M624 601Q642 601 642 580V188Q642 159 613 159H415Q399 159 399 172"/>
     <path d="M544 653V691"/>
-    <path d="M544 753V770Q544 788 526 788H359Q338 788 338 807"/>
+    <path d="M544 753V770Q544 788 526 788H359Q338 788 338 797"/>
     <path d="M493 829H641Q662 829 662 808V140Q662 121 639 121H481"/>
-    <path d="M338 850V872"/>
+    <path d="M338 855V872"/>
     <path d="M473 920H670Q691 920 691 899V119Q691 98 670 98H481"/>
     <path d="M338 968V991"/>
   </g>
@@ -55,7 +55,7 @@
   <rect class="box" x="19" y="85" width="148" height="52"/>
   <text x="93" y="107">Live dashboard</text>
   <text x="93" y="125">Light agent</text>
-  <text class="ink" x="338" y="126">Plan checks and schedule wake-ups</text>
+  <text class="ink" x="338" y="126">Research, roadmap, checks and ETAs</text>
   <rect class="box" x="249" y="173" width="178" height="33"/>
   <text class="bold" x="338" y="195">Agent swarm</text>
   <g class="box">
@@ -71,7 +71,7 @@
     <path d="M544 550L624 601L544 653L464 601Z"/>
     <rect x="49" y="692" width="134" height="61"/>
     <rect x="224" y="692" width="212" height="61"/>
-    <rect x="183" y="807" width="310" height="43"/>
+    <rect x="183" y="798" width="310" height="57"/>
     <path d="M338 872L473 920L338 968L203 920Z"/>
   </g>
   <text x="151" y="254">Worker 1 · High</text>
@@ -97,7 +97,8 @@
   <rect class="orchestrator" x="457" y="692" width="174" height="61"/>
   <text class="ink bold" x="544" y="718">Orchestrator builds</text>
   <text class="ink" x="544" y="738">Assemble and run</text>
-  <text x="338" y="834">A fresh pair tests the exact build</text>
+  <text x="338" y="821">A fresh pair tests the exact build</text>
+  <text x="338" y="842">A new reviewer challenges the result</text>
   <text x="338" y="916">User reviews the build,</text>
   <text x="338" y="934">evidence and alternatives</text>
   <rect class="orchestrator" x="266" y="991" width="144" height="32"/>
@@ -116,9 +117,9 @@
     <text class="small" x="48" y="394" transform="rotate(-90 48 394)">Recheck this task</text>
     <text class="small" x="50" y="589">Yes</text>
     <text class="small" x="183" y="769">Repair and retest</text>
-    <text class="small" x="578" y="821">Failed build</text>
+    <text class="small" x="578" y="821">Defect · Rebuild</text>
     <text class="small" x="582" y="912">Revise affected tasks</text>
-    <text class="small" x="366" y="867">Pass</text>
+    <text class="small" x="366" y="869">Pass</text>
     <text class="small" x="401" y="984">Explicit approval</text>
   </g>
 </svg>

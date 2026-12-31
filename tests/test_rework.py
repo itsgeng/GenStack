@@ -19,9 +19,12 @@ finally:
     sys.path.pop(0)
 
 AT = datetime(2026, 1, 1, tzinfo=timezone.utc)
-PLAN = dict(op="plan", roadmap="Parse and format", goals=dict(
+PLAN = dict(op="plan", roadmap="Parse and format",
+            acceptance=dict(overall=dict(method="visual", reject="Body text overlaps headings"),
+                            data="technical", style="technical", layout="technical"), goals=dict(
     overall="Render a report", data="Preserve order", style="Readable headings", layout="One page"))
 REPLAN = dict(op="replan", reason="Revise parser", changed=["A"])
+REVISION = dict(PLAN, retest={"1": ["overall"]})
 REJECT = dict(op="reject", revision="v1", cycle=1, user_ref="reply", feedback="Revise parser")
 
 
@@ -68,12 +71,24 @@ class Rework(unittest.TestCase):
         submit = dict(record, op="submit", by=key + "-W", evidence="Opened fixture", eta_s=10)
         review = dict(record, op="review", by=key + "-S", evidence="Confirmed result", verdict="PASS")
         if revision:
-            review["checks"] = {g: "Checked " + g for g in self.state["goals"]}
+            submit["observations"] = dict(overall=dict(method="visual", verdict="PASS",
+                                                       source=revision, observed="No overlapping text."))
+            review["checks"] = {g: dict(verdict="PASS", observed="Checked " + g)
+                                for g in self.state["goals"]}
+            review["checks"]["overall"] = dict(method="visual", verdict="PASS", source=revision,
+                                               observed="Heading stays separate on a small page.",
+                                               challenge="Tested the narrowest supported page size.")
         self.apply(assign, submit)
         if hard:
             self.apply(dict(review, verdict="UNDECIDED", hard=key + "-H", eta_s=10))
             review["by"] = key + "-H"
         self.apply(review)
+        if revision:
+            final = dict(overall=dict(method="visual", source=revision, verdict="PASS",
+                                      observed="No collisions at 200% zoom.",
+                                      challenge="Enlarged the print preview."))
+            self.apply(dict(record, op="challenge", by=key + "-F", eta_s=10),
+                       dict(review, by=key + "-F", checks=final))
 
     def graph(self):
         self.passed("A")
@@ -93,7 +108,7 @@ class Rework(unittest.TestCase):
         self.assertEqual(self.state["tasks"], {})
         for key in ("revision", "checks", "build", "approval"):
             self.assertNotIn(key, self.state)
-        self.apply(dict(PLAN, reuse=reuse))
+        self.apply(dict(REVISION, reuse=reuse))
         self.assertEqual(set(self.state["tasks"]), {"D", "E"})
         self.assertEqual(self.state["tasks"]["D"]["reviewed_by"], "hard")
         self.assertEqual(self.state["tasks"]["D"]["reuse"], proof("D"))
@@ -182,8 +197,8 @@ class Rework(unittest.TestCase):
         self.apply(build())
         self.passed("I", revision="v1")
         self.apply(REJECT)
-        self.denied(dict(PLAN, reuse=reuse))
-        self.apply(PLAN)
+        self.denied(dict(REVISION, reuse=reuse))
+        self.apply(REVISION)
         self.assertEqual(self.state["tasks"], {})
         self.assertNotIn("rework", self.state)
 
@@ -219,6 +234,12 @@ class Rework(unittest.TestCase):
         self.state = original
         self.apply(REPLAN, dict(PLAN, reuse={"E": proof("E")}))
         self.assertEqual(self.state["tasks"], {})
+
+    def test_changed_acceptance_test_invalidates_affected_passes(self):
+        reuse = self.graph()
+        criteria = dict(PLAN["acceptance"], style=dict(method="visual", reject="Missing heading"))
+        self.apply(REPLAN, dict(PLAN, acceptance=criteria, reuse=reuse))
+        self.assertFalse(self.state["rework"]["kept"])
 
     def test_dependency_revisions_must_survive_the_checkpoint(self):
         reuse = self.graph()

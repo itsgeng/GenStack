@@ -52,6 +52,8 @@ def dashboard_demo():
 
     event("dashboard", agent="Scout", status="ready")
     event("plan", roadmap=roadmap, goals={"overall": roadmap, "export": "Preserve both channels."},
+          acceptance={"overall": dict(method="exercise", reject="Export differs from preview."),
+                      "export": "technical"},
           milestones=["Plan", "Import", "Edit", "Export", "Verify", "Approval"])
     event("milestone", step=2)
     rows = [

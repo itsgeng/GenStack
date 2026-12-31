@@ -10,8 +10,9 @@ from pathlib import Path
 
 # The standalone CLI and the offline builder both load these bundled helpers.
 if __package__:
-    from . import retries, rework, wakes
+    from . import acceptance, retries, rework, wakes
 else:
+    import acceptance
     import retries
     import rework
     import wakes
@@ -180,17 +181,23 @@ def check_candidate(state):
             isinstance(checks, dict) and checks.keys() == goals.keys(), "Missing checks for planned goals")
     for goal in goals:
         string(goals, goal)
-        string(checks, goal)
     require(string(build, "revision") == revision and build.get("evidence"), "Unverified or conflicting build")
     tasks = [t for t in state["tasks"].values() if t["phase"] != "retired"]
     integrations = [t for t in tasks if t["integration"]]
     require(len(tasks) > 1 and len(integrations) == 1 and all(t["phase"] == "passed" for t in tasks),
             "Expected passed components and one passed integration")
     test = integrations[0]
+    acceptance.check_pass(state, test, checks)
+    if "acceptance" in state:
+        acceptance.check_build(state, build)
+        acceptance.check_final(state, test)
+        require(test["first_review"]["checks"] == checks, "Conflicting provisional checks")
     require(string(test, "revision") == revision and test.get("evidence") and string(test, "finding"),
             "Missing integration evidence for this revision")
     roles = [string(t, role).strip().casefold() for t in tasks
              for role in ("worker", "soft", "hard") if role != "hard" or role in t]
+    if test.get("first_review", {}).get("stage") == "hard":
+        roles.append(string(test["first_review"], "by").strip().casefold())
     reserved = orchestrator_ids(state)
     reserved.update(state[k].strip().casefold() for k in ("launcher_id", "thread_id") if state.get(k))
     require(len(roles) == len(set(roles)) and reserved.isdisjoint(roles),
@@ -230,6 +237,7 @@ def load_checkpoint(raw):
                 "The Orchestrator needs a different thread from the launcher")
     if state["phase"] in ("awaiting_approval", "approved") or state.get("previous") == "awaiting_approval":
         check_candidate(state)
+        acceptance.check_saved(state)
     return state, legacy
 
 
@@ -321,6 +329,10 @@ def apply(state, event, at):
             require(isinstance(steps, list) and steps and all(isinstance(m, str) and m.strip() for m in steps),
                     "Give ordered milestone names")
             state.update(milestones=steps, step=0)
+        acceptance.validate_plan(goals, event.get("acceptance"), state["feedback"], event.get("retest", {}))
+        state["acceptance"] = event["acceptance"]
+        state["retest"] = event.get("retest", {})
+        state.pop("final_failures", None)
         state["max_attempts"] = retries.limit(event, state)
         rework.plan(state, event)
         state.update(phase="working", goals=goals, roadmap=string(event, "roadmap"))
@@ -341,6 +353,9 @@ def apply(state, event, at):
         parts = {k: t for k, t in tasks.items() if not t["integration"]}
         require(parts and all(t["phase"] == "passed" for t in parts.values()),
                 "All component tasks must pass before assembly")
+        require(state.get("final_failures", 0) < retries.limit({}, state),
+                "Final review limit reached. Replan with a different approach or pause")
+        acceptance.check_build(state, event)
         previous = state.get("build", {})
         if any(t["integration"] and (t.get("retry") or t.get("attempt", 1) > 1
                                     or t["phase"] == "lead") for t in tasks.values()):
@@ -378,7 +393,18 @@ def apply(state, event, at):
         require(stage != "lead", "Orchestrator action is due now")
         task["eta"] = deadline(event, at)
         return
+    if op == "challenge":
+        require(task["integration"] and task.get("retry_action") == "challenge" and stage == "lead",
+                "Finish the independent integration checks before the final review")
+        require(string(event, "revision") == task["revision"] == state["build"]["revision"],
+                "Challenge the exact provisional revision")
+        task.update(phase="hard", hard=fresh(state, event, "by")["by"],
+                    hard_effort=effort(event), eta=deadline(event, at))
+        del task["retry_action"]
+        return
     if op in ("replace", "continue"):
+        require(task.get("retry_action") not in ("rebuild", "challenge"),
+                "Follow the pending final review or rebuild action")
         require(op == "replace" or stage == "lead", "Continue only after escalation")
         retries.restart(state, task, event)
         if op == "replace":
@@ -391,6 +417,8 @@ def apply(state, event, at):
                     next_step=string(event, "reason"), eta=deadline(event, at))
         task.pop("hard", None)
         task.pop("hard_effort", None)
+        task.pop("first_review", None)
+        task.pop("observations", None)
         return
     require(stage != "lead", "The Orchestrator must choose continue or replace")
     require(string(event, "by") == task[stage], "Wrong agent for this stage")
@@ -400,6 +428,9 @@ def apply(state, event, at):
         if task["integration"]:
             require(string(event, "revision") == state["build"]["revision"],
                     "Verify the exact Orchestrator build")
+            if "acceptance" in state:
+                acceptance.observations(state["acceptance"], event.get("observations"))
+                task["observations"] = event["observations"]
         task.update(phase="soft", eta=deadline(event, at),
                     **fields(event, "revision", "evidence"))
         return
@@ -407,16 +438,31 @@ def apply(state, event, at):
     require(string(event, "revision") == task["revision"], "Review the current revision")
     verdict = string(event, "verdict")
     task.update(finding=string(event, "evidence"), verdict=verdict, reviewed_by=stage)
+    if verdict == "FAIL" and "first_review" in task:
+        acceptance.reject_build(state, task)
+        return
     if verdict == "FAIL" or (stage == "hard" and verdict == "UNDECIDED"):
         if retries.escalate(state, task):
             return
     if verdict == "PASS":
         if task["integration"]:
             checks = event.get("checks")
-            require(isinstance(checks, dict) and checks.keys() == state["goals"].keys(),
-                    "Include passing evidence for every planned goal")
-            for goal in checks:
-                string(checks, goal)
+            if "first_review" in task:
+                task["final_checks"] = checks
+                checks = task["first_review"]["checks"]
+                acceptance.check_pass(state, task, checks)
+                acceptance.check_final(state, task)
+            else:
+                acceptance.check_pass(state, task, checks)
+                if "acceptance" in state:
+                    task["first_review"] = dict(stage=stage, by=task[stage], verdict=verdict,
+                                                effort=task.get("hard_effort", "low"), checks=checks,
+                                                evidence=task["finding"], attempt=task["attempt"],
+                                                revision=task["revision"])
+                    task.update(phase="lead", retry_action="challenge", eta=None)
+                    task.pop("hard", None)
+                    task.pop("hard_effort", None)
+                    return
             state.update(phase="awaiting_approval", revision=task["revision"], checks=checks)
         task.update(phase="passed", eta=None)
     elif verdict == "FAIL":
@@ -442,7 +488,11 @@ def routing(state):
     elif state["phase"] == "working":
         tasks = state["tasks"].values()
         actions = [t.get("retry_action") for t in tasks if t["phase"] == "lead"]
-        if "replan" in actions:
+        if "challenge" in actions:
+            result["next_action"] = "Assign a fresh final reviewer now using challenge"
+        elif "rebuild" in actions:
+            result["next_action"] = "Repair affected work, rebuild and repeat independent review"
+        elif "replan" in actions:
             result["next_action"] = "The Orchestrator must replan the blocked work or pause it"
         elif "replace" in actions:
             result["next_action"] = "The Orchestrator must replace the stuck pair with a new approach"
@@ -560,7 +610,8 @@ def update(path, args):
                 return state
             for event in batch:
                 apply(state, event, at)
-                if event["op"] in ("build", "approve"):
+                if (event["op"] in ("build", "challenge", "approve")
+                        or (event["op"] == "review" and state["phase"] == "awaiting_approval")):
                     verify_file(path.parent.parent, state["build"])
         if state["phase"] in ("awaiting_approval", "approved"):
             check_candidate(state)

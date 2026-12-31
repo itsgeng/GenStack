@@ -155,6 +155,49 @@ async function checkDashboard(page) {
   await page.fill("#search", result.hard);
   await page.locator("#records button").click();
   await expectSelection(result);
+  assert.match(await board.locator("#inspector").innerText(), /Hard audit/);
+
+  // The final reviewer uses the Hard slot but must not inherit its earlier PASS.
+  const integration = {
+    id: "I", goal: "Check the build", worker: "Verifier", soft: "First reviewer",
+    integration: true, effort: "high", attempt: 1, provisional: "soft", verdict: "PASS",
+  };
+  const inspector = board.locator("#inspector");
+  const ticket = board.locator('button.ticket[data-task="I"]');
+  async function review(fields, label) {
+    snapshot.tasks = [{ ...integration, ...fields }];
+    snapshot.version++;
+    await page.evaluate(data => window.genstackUpdate(data), snapshot);
+    assert.equal(await columns.count(), 5);
+    assert.ok((await ticket.innerText()).includes(label));
+    assert.match(await inspector.innerText(), /Provisional pass/);
+    await checkWidth();
+  }
+  await review({ phase: "lead", retry_action: "challenge" }, "Dispatch final review");
+  assert.equal(await inspector.locator("#decisionNote").count(), 0);
+  await page.click("#mapBack");
+  assert.match(await page.locator("#action").innerText(), /Dispatch final review/);
+  assert.match(await cards.first().innerText(), /Final review/);
+  await cards.first().click();
+  const active = { phase: "hard", hard: "Independent reviewer", hard_effort: "max" };
+  await review(active, "Final review");
+  assert.equal(await board.locator('[data-phase="hard"]').getAttribute("aria-label"), "Final review");
+  assert.match(await inspector.innerText(), /Final review · Max/);
+  assert.doesNotMatch(await inspector.innerText(), /Hard audit|Escalated|Last verdict/);
+  await page.setViewportSize({ width: 1280, height: 735 });
+  const escalated = { ...active, provisional: "hard", provisional_hard: "Prior auditor", provisional_effort: "xhigh" };
+  await review(escalated, "Final review");
+  await inspector.locator(".person").filter({ hasText: "Prior auditor" }).filter({ hasText: "Hard audit · Extra High" }).waitFor();
+  await inspector.locator(".person").filter({ hasText: active.hard }).filter({ hasText: "Final review · Max" }).waitFor();
+  await review({ ...escalated, phase: "lead", verdict: "UNDECIDED" }, "Needs decision");
+  assert.match(await inspector.innerText(), /Final review · UNDECIDED/);
+  await review({ ...escalated, phase: "lead", verdict: "FAIL", retry_action: "rebuild" }, "Rebuild required");
+  assert.match(await inspector.innerText(), /Final review · FAIL/);
+  assert.match(await inspector.innerText(), /Rebuild required/);
+  snapshot.phase = "awaiting_approval";
+  await review({ ...escalated, phase: "passed" }, "Final review passed");
+  assert.match(await inspector.innerText(), /Final review · PASS/);
+
   snapshot.wake = { action: "scheduled", due_utc, scheduled_utc };
   await page.goto("https://dashboard.test/demo.html");
   await cards.first().waitFor();

@@ -11,6 +11,6 @@ The viewer reads its local data every 1.6 seconds while visible. No server or mo
 
 The map fits one row of worker and reviewer pairs to the window. Select a pair to follow it on the **Task board**, or open the board directly to see all tasks grouped by stage. Use **Agent map** or Escape to go back. Both views use the same read-only checkpoint data.
 
-The footer distinguishes an in-session ETA, a requested heartbeat, a confirmed host schedule and overdue or cancelled work. The task board flags verified reused passes and decisions to replace a pair or replan a task. Timer IDs and private reasoning stay out of the dashboard.
+The footer distinguishes an in-session ETA, a requested heartbeat, a confirmed host schedule and overdue or cancelled work. The task board flags verified reused passes and decisions to replace a pair or replan a task. After a provisional integration pass, the board shows the final review in the Hard audit column and distinguishes a required rebuild from a pending decision. Timer IDs, observations and private reasoning stay out of the dashboard.
 
 Keep the folder private and the files together. Task names, agent IDs and the roadmap are visible. Full prompts, raw evidence, thread IDs, approval replies and history stay out of the viewer. Use a trusted project directory. If local display is unavailable, provide an inline snapshot and disclose what could not be verified.

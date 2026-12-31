@@ -6,6 +6,14 @@
       "overall": "Pipe a UTF-8 CSV containing Bo, Ada, Bo through the CLI. Expect the header, Bo and Ada in that order, with no extra output.",
       "csv": "Round-trip a quoted two-line note without changing its value. A header-only input must produce only the header.",
       "filter": "Compare all decoded fields exactly. Keep the first copy of a row and preserve distinct rows with the same name."
+    },
+    "acceptance": {
+      "overall": {
+        "method": "exercise",
+        "reject": "Rows are dropped when only one field matches, or a quoted line break splits a row."
+      },
+      "csv": "technical",
+      "filter": "technical"
     }
   },
   {
@@ -99,7 +107,15 @@
     "by": "cli-worker",
     "revision": "csv-v1",
     "evidence": "Piped the Orchestrator's input and a header-only file through python csv_unique.py. Both exited successfully with the expected records. Adding (Bo, green) retained a second Bo row.",
-    "eta_s": 60
+    "eta_s": 60,
+    "observations": {
+      "overall": {
+        "method": "exercise",
+        "source": "csv-v1 / stdin and stdout",
+        "observed": "A second Bo with a different note survived after Ada.",
+        "verdict": "PASS"
+      }
+    }
   },
   {
     "op": "review",
@@ -110,9 +126,48 @@
     "evidence": "Repeated the CLI runs on csv-v1 and compared parsed stdout to the expected rows. Also repeated with a UTF-8 name.",
     "verdict": "PASS",
     "checks": {
-      "overall": "Bo, Ada, Bo produced only the header, Bo and Ada in order. The UTF-8 name Zo\u00eb survived unchanged.",
-      "csv": "Bo's red\nblue note remained a single field. Header-only input yielded exactly one header.",
-      "filter": "The repeated Bo row disappeared. A different note for Bo remained at the end."
+      "overall": {
+        "method": "exercise",
+        "source": "csv-v1 / parsed stdout",
+        "observed": "Bo, Ada, Bo produced only the header, Bo and Ada in order. The UTF-8 name Zo\u00eb survived unchanged.",
+        "challenge": "Added a two-line note with a repeated name and parsed the output fields again.",
+        "verdict": "PASS"
+      },
+      "csv": {
+        "observed": "Bo's red\nblue note remained a single field. Header-only input yielded exactly one header.",
+        "verdict": "PASS"
+      },
+      "filter": {
+        "observed": "The repeated Bo row disappeared. A different note for Bo remained at the end.",
+        "verdict": "PASS"
+      }
+    }
+  },
+  {
+    "op": "challenge",
+    "id": "cli",
+    "attempt": 1,
+    "revision": "csv-v1",
+    "by": "final-check",
+    "effort": "high",
+    "eta_s": 90
+  },
+  {
+    "op": "review",
+    "id": "cli",
+    "attempt": 1,
+    "by": "final-check",
+    "revision": "csv-v1",
+    "verdict": "PASS",
+    "evidence": "Independent round trip with Unicode and an embedded comma.",
+    "checks": {
+      "overall": {
+        "method": "exercise",
+        "verdict": "PASS",
+        "source": "csv-v1 / decoded stdout",
+        "observed": "Two distinct notes for the same name survived in input order.",
+        "challenge": "Inserted a duplicate after a quoted comma and a blank note."
+      }
     }
   }
 ]

@@ -134,14 +134,14 @@ SOFTWARE.
     <details>
       <summary>How it works</summary>
       <p>Each project starts in a new Orchestrator thread. Workers use High, Extra High or Max reasoning depending on the task. Each has a Light reviewer. A Light agent starts your live dashboard right away.</p>
-      <p>The Orchestrator assembles and builds the finished result. After independent checks, you get the work, evidence and design alternatives for approval.</p>
-      <p>Your host controls threads, agents and wake-ups. If it cannot open the Orchestrator thread, take the handoff to a fresh chat.</p>
+      <p>The Orchestrator builds the result. A fresh pair tests it, then a new reviewer looks for missed defects. GenStack repairs and rechecks the work before asking for your approval.</p>
+      <p>Your host controls threads, agents and scheduling. If it cannot open the Orchestrator thread, take the handoff to a fresh chat.</p>
     </details>
   </article>
   <section id="thumbnail" aria-label="Workflow diagram">
     <div id="map"><template id="diagramSource"><style>:host{display:block}svg{display:block;width:100%;height:auto}</style><svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 1200 1200" role="img" aria-labelledby="gs-title gs-detail">
   <title id="gs-title">GenStack</title>
-  <desc id="gs-detail">The Orchestrator runs at Max reasoning, starts the live dashboard with a Light agent, plans in a new thread and dispatches a swarm of task pairs. Each new task gets a High, Extra High or Max worker and Light Soft auditor. Uncertain audits go to a fresh Hard auditor, then to the Orchestrator to continue or replace the pair. The Orchestrator schedules wake-ups for long waits or before going idle. Failed work returns for repair within the task limit. Once all parts pass, the Orchestrator assembles and builds the whole deliverable. A fresh pair tests it end to end. Only the user can approve. Revisions reopen the affected work and its dependents. A fresh pair checks every new build.</desc>
+  <desc id="gs-detail">The Orchestrator runs at Max reasoning, starts the live dashboard with a Light agent, plans in a new thread and dispatches a swarm of task pairs. Each new task gets a High, Extra High or Max worker and Light Soft auditor. Uncertain audits go to a fresh Hard auditor, then to the Orchestrator to continue or replace the pair. The Orchestrator researches the target, lays out the roadmap and sets checks and ETAs. Failed work returns for repair within the task limit. Once all parts pass, the Orchestrator assembles and builds the whole deliverable. A fresh pair tests it end to end. An independent final reviewer tries another way to find a defect. Only the user can approve. Revisions reopen the affected work and its dependents. A fresh pair checks every new build.</desc>
   <defs>
     <style>
       text { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 28px; fill: #000; letter-spacing: -.6px }
@@ -163,7 +163,7 @@ SOFTWARE.
   <text class="gs-code gs-end" x="1144" y="76">$Genstack [Target Baseline]</text>
   <g transform="translate(0 -27)">
   <g class="gs-line">
-    <path d="M805 243 H870" class="gs-tip" stroke-dasharray="7 7"/>
+    <path d="M827 243 H870" class="gs-tip" stroke-dasharray="7 7"/>
     <path d="M600 291 V365" class="gs-tip"/>
     <path d="M600 328 H258 Q240 328 240 346 V365" class="gs-tip"/>
     <path d="M600 328 H942 Q960 328 960 346 V365" class="gs-tip"/>
@@ -176,16 +176,16 @@ SOFTWARE.
     <path d="M855 760 V837" class="gs-tip"/>
     <path d="M345 927 V1004" class="gs-tip"/>
     <path d="M1035 882 H1098 Q1144 882 1144 836 V350 Q1144 328 1122 328 H960" class="gs-tip"/>
-    <path d="M165 1049 H81 Q56 1049 56 1024 V268 Q56 243 81 243 H395" class="gs-tip"/>
+    <path d="M165 1049 H81 Q56 1049 56 1024 V268 Q56 243 81 243 H373" class="gs-tip"/>
     <path d="M525 1049 H675" class="gs-tip"/>
   </g>
   <g class="gs-center">
     <rect x="870" y="197" width="240" height="92" rx="24" class="gs-box"/>
     <text x="990" y="238">Live dashboard</text>
     <text x="990" y="269" class="gs-label">Light agent</text>
-    <rect x="395" y="187" width="410" height="112" rx="56" fill="#000"/>
+    <rect x="373" y="187" width="454" height="112" rx="56" fill="#000"/>
     <text x="600" y="237" class="gs-big gs-inverse">Orchestrator · Max</text>
-    <text x="600" y="272" class="gs-label gs-inverse">Plan checks and schedule wake-ups</text>
+    <text x="600" y="272" class="gs-label gs-inverse">Research, roadmap, checks and ETAs</text>
   </g>
   <g>
     <rect x="90" y="365" width="300" height="145" rx="25" class="gs-box"/>
@@ -225,8 +225,8 @@ SOFTWARE.
     <text x="855" y="876" class="gs-big">Orchestrator decides</text>
     <text x="855" y="907" class="gs-label">Retry or replace the pair</text>
     <rect x="165" y="837" width="360" height="90" rx="24" class="gs-box"/>
-    <text x="345" y="876" class="gs-big">End-to-end test</text>
-    <text x="345" y="907" class="gs-label">A new pair checks the build</text>
+    <text x="345" y="876" class="gs-big">Two reviews</text>
+    <text x="345" y="907" class="gs-label">Integration, then a fresh test</text>
     <rect x="165" y="1004" width="360" height="90" rx="45" class="gs-box"/>
     <text x="345" y="1060" class="gs-big">User review</text>
     <rect x="675" y="1004" width="360" height="90" rx="45" fill="#000"/>
@@ -278,6 +278,7 @@ Verify the page against the checkpoint and release the setup agent. Refresh the 
 
 - Research the target, existing project and prior decisions. Identify relevant principles, skills and primary evidence. Delegate deep investigations and substantial component work. **The Orchestrator personally builds, assembles and delivers the complete result.** Define the interfaces, assembly steps and final user workflow before splitting the work.
 - Map a roadmap of dependencies and milestones. For the whole user workflow, each subsystem and their handoffs, record **criterion | starting observation | target | repeatable check | regression limit | evidence**. Link each smaller check to a user outcome. Include a likely failure case. For qualitative work use examples and a concrete rubric. Label proposed thresholds and unknowns.
+- Plan what would make the user reject the result. Define the overall experience directly and give each important view, environment, boundary or listening condition its own check. For each, specify how to inspect it and a concrete failure. Separate technical prerequisites from the outcome. Turn every prior rejection into repeatable checks, including adjacent interactions and a different plausible cause. Keep the original target even if a proposed fix addresses only part of it.
 - For each new ask or idea, compare the strongest alternative under the same conditions. State what evidence would change the choice, run a representative check, then update the plan and invalidate affected results. Keep optional ideas within scope. Distinguish preference from empirical claims.
 - Keep a running decision log from the first choice onward. Capture **every taste or design choice absent from the brief**, including the Orchestrator's. Record the question, chosen option, actual alternatives considered, trade-offs, rationale, evidence or preference, and any superseded choice. Preserve the log across retries. Never invent alternatives after the fact.
 - Work without routine human input. Resolve ambiguity with reversible, documented assumptions. Respect explicit constraints, permissions, resource limits and stop requests. Exhaust authorized independent work before reporting a genuine blocker.
@@ -296,11 +297,11 @@ Dispatch as many independent pairs as useful within live capacity. Queue remaini
 
 **Worker.** Give one task ID, goal, dependencies, allowed changes, relevant context, acceptance checks and an ETA. For each component record its direct dependencies (including none), subsystem goals, exact input versions and check versions. Start dependent work only when those inputs have passed. Return the exact artifact revision, evidence with reproduction steps, failures, unresolved issues, decisions and revised ETA. Keep raw logs outside the handoff.
 
-**Soft Audit / Validate / Review • Light.** Assign one dedicated independent reviewer per worker. Instantiate when the work is ready if useful. Review read-only against the brief and checks. Inspect the actual revision and reproduce the decisive check. Report a verdict, criterion, observation, evidence pointer and smallest corrective action or uncertainty.
+**Soft Audit / Validate / Review • Light.** Assign one dedicated independent reviewer per worker. Instantiate when the work is ready if useful. Review read-only against the brief and checks. Inspect the actual revision and reproduce the decisive check. Record your own observations before seeing the worker’s conclusion. Inspect the whole result in context, then the problem area and its surroundings at the detail needed to judge them. Report a verdict, criterion, observation, evidence pointer and smallest corrective action or uncertainty. A passing component or a visible improvement can still leave the user’s problem unresolved.
 
 | Verdict | Next action |
 | --- | --- |
-| PASS | Accept only that task revision. Release its dependents. |
+| PASS | Release dependents of that component revision. An integration pass starts the mandatory final review. |
 | FAIL | Return a reproducible defect to the same worker for repair. Repeat Soft review on the changed revision. |
 | UNDECIDED at Soft | Spawn a **fresh Hard Audit / Validate / Review agent** at the complexity-appropriate level for this escalation. Supply the artifact, checks, evidence and precise uncertainty. Seek an independent decisive test. |
 | UNDECIDED at Hard | Return to the Orchestrator. Choose **continue** with a specific new test or approach, or **retire and replace** the worker and its Soft partner. Repeat from Soft. |
@@ -325,11 +326,14 @@ When changes are scoped, reopen the changed components and all dependents. For e
 1. As accepted pieces arrive, personally connect the interfaces and resolve conflicts. After all parts pass, **perform the actual final assembly and build**. For software, merge, wire, build and package. For documents or creative work, compose, edit and export the unified result. A stack of accepted parts or a status report is insufficient.
 2. Open or run the deliverable as the user would. Exercise the decisive end-to-end workflow, record the exact build revision, artifact location, actions and observations. Fix small integration gaps directly. Delegate substantial repairs. Recheck changed components, rebuild and repeat.
 3. Send **that exact build** to a fresh worker at the appropriate reasoning level and a dedicated Light reviewer for independent integration checks. They verify the original target, updates, subsystem boundaries, regressions and complete user journey. The Orchestrator retains ownership. A new build invalidates old integration results. A failed build or check reopens the affected tasks and dependents. Untested required checks stay open.
-4. Continue until the complete target passes. If no authorized step can advance it, record the missing prerequisite and resume condition. Do not present a blocked result as complete.
+4. **Treat the integration pass as provisional.** Immediately send the exact build to one fresh independent final reviewer at High or above. Give them the original target, constraints, prior user complaints, references and required tests. Withhold earlier verdicts and proposed explanations. Use their own observations and a different test for each direct outcome. Check the weakest part first. Seek the strongest credible reason the user would still reject it. Do not invent defects or change a passing build for the sake of another iteration.
+5. **Repair without asking.** A concrete defect means FAIL. Reopen affected work, consider an alternative cause, repair, rebuild and repeat integration and final review with fresh agents. Turn the failed case into a regression check. An uncertain result, conflicting observations or unavailable direct evidence means UNDECIDED. Seek a decisive test or replace the pair. Keep unrelated work moving. Respect the retry, scope and usage limits. If no authorized step remains, record the blocker and resume condition. Never use the user as the next routine tester.
+
+For visual work open the actual output at its intended size and full detail in each required view. For audio listen to the relevant passage and transitions. For interactive work run the complete user path, including a difficult case. File hashes, measurements, contact sheets and passing test suites support these judgments. They cannot replace direct inspection. If a caveat violates a requirement, keep working even if a reviewer said PASS.
 
 ## User approval
 
-- Before presentation, read back the checkpoint. Confirm the Orchestrator thread, cycle, exact revision, matching build and independent review, and evidence for every planned goal. Repair missing or conflicting records from original evidence or repeat the affected checks. Never guess a revision, invent checks or assume approval.
+- Before presentation, read back the checkpoint. Confirm the Orchestrator thread, cycle, exact revision, matching build, independent integration and final reviews, and evidence for every planned goal. Repair missing or conflicting records from original evidence or repeat the affected checks. Never guess a revision, invent checks or assume approval.
 - When all required checks pass, stop project wakes and present **the deliverable, revision, evidence against the target, limits, and all logged choices with alternatives and trade-offs**. Include the choices or attach a complete table and highlight consequential ones. If none arose, say so. State **Awaiting your approval**. Silence leaves the project open. Withdraw and recheck any defective candidate before presenting a new revision.
 - Only an explicit user reply for the presented revision can close the project. Recheck the thread, cycle, revision and actual artifact. Save the reply reference as a separate update, then read back the result. If the checkpoint is stale or the update failed, reconcile it before claiming success.
 - On rejection, reopen the same project. Preserve the original target and append feedback. If no reason is given, independently reassess the weakest result and test a different approach. Apply selective rework in the next cycle. The Orchestrator rebuilds, repeats verification and returns for approval. A pause or cancellation takes precedence.</textarea>

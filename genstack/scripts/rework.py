@@ -23,14 +23,16 @@ def _metadata(record, goals):
             and _text(record.get("inputs")) and _text(record.get("checks")))
 
 
-def _criteria(task, goals):
+def _criteria(task, goals, rules):
     """Bind the assignment to its exact goals without copying long plan text per task."""
     criteria = [(name, goals[name]) for name in ["overall", *task["goal_refs"]]]
-    return sha256(json.dumps(criteria).encode()).hexdigest()
+    if rules:
+        criteria = [(name, value, rules.get(name)) for name, value in criteria]
+    return sha256(json.dumps(criteria, sort_keys=True).encode()).hexdigest()
 
 
-def _current(task, goals):
-    return _metadata(task, goals) and task.get("criteria_sha256") == _criteria(task, goals)
+def _current(task, goals, rules):
+    return _metadata(task, goals) and task.get("criteria_sha256") == _criteria(task, goals, rules)
 
 
 def _revisions(tasks, deps):
@@ -58,7 +60,7 @@ def assign(state, event):
             raise ValueError("Provide component depends_on, subsystem goal_refs, inputs and checks")
         task["dependency_revisions"] = _revisions(state["tasks"], event["depends_on"])
         task.update({k: event[k] for k in METADATA})
-        task["criteria_sha256"] = _criteria(task, state["goals"])
+        task["criteria_sha256"] = _criteria(task, state["goals"], state.get("acceptance"))
     if "replaces" in event:
         old = event["replaces"]
         scope = state.get("rework", {})
@@ -96,7 +98,7 @@ def _scope(state, changed):
             deps = []
         edges[key] = deps
         try:
-            if (not _current(task, state["goals"])
+            if (not _current(task, state["goals"], state.get("acceptance"))
                     or task.get("dependency_revisions") != _revisions(parts, deps)
                     or task.get("phase") == "passed" and not _passed(task)):
                 complete = False
@@ -134,8 +136,8 @@ def _proof(record):
                                             for k in ("revision", "inputs", "checks", "evidence"))
 
 
-def _matches(task, proof, goals):
-    return (_current(task, goals) and _proof(proof)
+def _matches(task, proof, goals, rules):
+    return (_current(task, goals, rules) and _proof(proof)
             and all(task.get(k) == proof[k] for k in ("revision", "inputs", "checks")))
 
 
@@ -154,7 +156,8 @@ def plan(state, event):
         return
     for key in TopologicalSorter(scope["dependencies"]).static_order():
         task = candidates.get(key)
-        if (task and key in reuse and _passed(task) and _matches(task, reuse[key], event["goals"])
+        if (task and key in reuse and _passed(task)
+                and _matches(task, reuse[key], event["goals"], state.get("acceptance"))
                 and state["tasks"].keys() >= set(task["depends_on"])):
             state["tasks"][key] = dict(task, reuse=reuse[key])
             scope["kept"].append(key)
@@ -171,11 +174,12 @@ def check(state):
             or kept | replaced.keys() != scope["dependencies"].keys()):
         raise ValueError("Replace all pending components before building")
     tasks = state["tasks"]
+    rules = state.get("acceptance")
     for old in scope["dependencies"]:
         task = tasks.get(replaced.get(old, old), {})
         deps = task.get("depends_on", [])
         if (not _passed(task) or not _ids(deps) or not set(_required(scope, old)).issubset(deps)
                 or task.get("dependency_revisions", {}) != _revisions(tasks, deps)
-                or old in replaced and (task.get("replaces") != old or not _current(task, state["goals"]))
-                or old in kept and not _matches(task, task.get("reuse"), state["goals"])):
+                or old in replaced and (task.get("replaces") != old or not _current(task, state["goals"], rules))
+                or old in kept and not _matches(task, task.get("reuse"), state["goals"], rules)):
             raise ValueError("Missing or stale rework evidence for " + old)

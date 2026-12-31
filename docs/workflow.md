@@ -21,7 +21,7 @@ config:
     padding: 9
 ---
 flowchart TD
-  U["Target baseline"] --> L["Orchestrator · Max<br/>Plan checks and schedule wake-ups"]
+  U["Target baseline"] --> L["Orchestrator · Max<br/>Research, roadmap, checks and ETAs"]
   L -.-> M["Live dashboard<br/>Light agent"]
   L --> swarm["Agent swarm"]
   swarm --> W1["Worker 1 · High"]
@@ -48,19 +48,22 @@ flowchart TD
   P -->|Yes| B["Orchestrator assembles,<br/>builds and runs the result"]
   B --> I["A fresh pair tests the exact build"]
   I -->|Failed build| L
-  I -->|Pass| A{"User reviews the build,<br/>evidence and alternatives"}
+  I -->|Provisional pass| F["A new reviewer challenges the result"]
+  F -->|Defect, rebuild| L
+  F -->|Unclear, test again| D
+  F -->|Pass| A{"User reviews the build,<br/>evidence and alternatives"}
   A -->|Revise affected tasks| L
   A -->|Explicit approval| C["Complete"]
   classDef role fill:#161b22,color:#f0f6fc,stroke:#8b949e,stroke-width:1px
   classDef orchestrator fill:#f0f6fc,color:#0d1117,stroke:#f0f6fc,stroke-width:1px
-  class U,M,swarm,W1,W2,W3,S1,S2,S3,V,R,H,T,X,P,I,A role
+  class U,M,swarm,W1,W2,W3,S1,S2,S3,V,R,H,T,X,P,I,F,A role
   class L,D,B,C orchestrator
 ```
 
-The Orchestrator uses a timed wait for short tasks. It requests a [verified heartbeat](../genstack/references/codex.md#wake-procedure) for waits of five minutes or longer, or before ending a turn with work outstanding. It cancels the timer when work pauses or reaches user review.
+The Orchestrator researches the target, builds a roadmap and defines checks for each milestone. It tracks the earliest ETA and adjusts the plan as results arrive.
 
 A repair needs a changed revision or fresh evidence. Repeated failures or a long, unsuccessful history call for a fresh pair and a short handoff. The default limit is six attempts per task across pairs. At the limit, the Orchestrator replans or pauses.
 
-When the scope of a revision is known, the Orchestrator [verifies independent results](../genstack/references/ledger.md) before reusing them. If the impact is unclear, it rechecks everything. Every rebuilt deliverable gets a fresh integration check. Only explicit user approval closes the project.
+When the scope of a revision is known, the Orchestrator [verifies independent results](../genstack/references/ledger.md) before reusing them. If the impact is unclear, it rechecks everything. Every rebuilt deliverable gets a fresh integration check and a separate [final review](../genstack/references/ledger.md#independent-final-review). Only explicit user approval closes the project.
 
 [GitHub diagram](workflow.svg) · [Square diagram](genstack.svg) · [Dark version](genstack-dark.svg) · [Worked example](../examples/walkthrough.md)

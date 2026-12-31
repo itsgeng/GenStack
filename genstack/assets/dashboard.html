@@ -358,6 +358,9 @@ const capacity=()=>innerWidth<=370?1:Math.min(8,Math.max(2,Math.floor(($('field'
 const index=t=>state.tasks.indexOf(t);
 function stage(){
  if(state.phase!=='working')return activity[state.phase]||'Updating';
+ const integration=state.tasks.find(t=>t.integration);
+ if(integration?.phase==='lead'&&['challenge','rebuild'].includes(integration.retry_action))return retryAction(integration);
+ if(integration?.phase==='hard'&&integration.provisional)return 'Final review';
  if(state.tasks.some(t=>t.phase==='lead'))return 'Reviewing escalation';
  if(state.built)return 'Verifying build';
  if(state.tasks.length&&!openTasks().length)return 'Assembling build';
@@ -380,11 +383,24 @@ function plan(){
  }).join('');
 }
 function roles(t){
- const stopped=state.phase==='paused', done=t.phase==='passed', escalated=!!t.hard;
+ const stopped=state.phase==='paused', done=t.phase==='passed';
  const name=stopped?'Paused':({worker:t.attempt>1?'Revising':'Working',soft:'Submitted',hard:'Submitted',lead:'With Orchestrator',passed:'Completed'})[t.phase]||'Waiting';
- const audit=stopped&&!done?'Paused':done?(t.reused?'Pass reused':'Passed'):t.phase==='lead'?'Escalated':auditing(t)?'In review':t.verdict==='FAIL'?'Failed':t.attempt>1?'Recheck':'Waiting';
- return {name:done?'Completed':name,audit,reviewer:escalated?t.hard:t.soft,kind:escalated?'Hard':'Soft',
+ const decision=t.retry_action==='challenge'?'Pending':t.retry_action==='rebuild'?'Failed':t.provisional?'Undecided':'Escalated';
+ const audit=stopped&&!done?'Paused':done?(t.reused?'Pass reused':'Passed'):t.phase==='lead'?decision:auditing(t)?'In review':t.verdict==='FAIL'?'Failed':t.attempt>1?'Recheck':'Waiting';
+ return {name:done?'Completed':name,audit,reviewer:t.hard||(t.provisional?'Unassigned':t.soft),
+  kind:t.provisional?'Final review':t.hard?'Hard audit':'Soft audit',
   color:done?'ok':stopped?'':t.phase==='lead'||audit==='Failed'?'warn':auditing(t)?'audit':''};
+}
+function reviewers(t,r){
+ const soft=t.provisional==='soft'?'Provisional pass':t.hard||t.provisional?'Escalated':r.audit;
+ const list=[['soft',t.soft,'Light',soft]];
+ if(t.provisional_hard)list.push(['hard',t.provisional_hard,levels[t.provisional_effort],'Provisional pass']);
+ if(t.hard)list.push(['hard',t.hard,levels[t.hard_effort],r.audit]);
+ return list;
+}
+function roleTitle(t,role,name){
+ if(role==='hard'&&t.provisional&&name===t.hard)return 'Final review';
+ return {worker:'Worker',soft:'Soft audit',hard:'Hard audit',orchestrator:'Orchestrator'}[role];
 }
 function status(text,tone='',active=false){
  const mark=active&&working()?'<span class="bars"><i></i><i></i><i></i></span>':tone==='ok'?icon('check',14):'<i class="dot"></i>';
@@ -397,7 +413,7 @@ function card(t){
    <span class="person flex">${glyph(i)}<span class="truncate"><span class="name truncate">${esc(t.worker)}</span><span class="level">${levels[t.effort]} · Worker</span></span></span>
    ${status(r.name,t.phase==='worker'?'work':t.phase==='passed'?'ok':t.phase==='lead'?'warn':'',t.phase==='worker')}</span>
    <span class="connector ${working()&&auditing(t)?'on':''}"></span>
-   <span class="review"><span class="flex">${glyph(i,t.hard?'hard':'soft','small')}<span class="label"><span class="name truncate">${esc(r.reviewer)}</span><span class="level">${r.kind} audit</span></span></span>
+   <span class="review"><span class="flex">${glyph(i,t.hard||t.provisional?'hard':'soft','small')}<span class="label"><span class="name truncate">${esc(r.reviewer)}</span><span class="level">${r.kind}</span></span></span>
    ${status(r.audit,r.color,auditing(t))}</span></button>`;
 }
 function branches(){
@@ -419,13 +435,11 @@ function roster(){
  for(const [i,t] of state.tasks.entries()){
    const r=roles(t);
    rows.push([i,t.worker,levels[t.effort],r.name,t]);
-   rows.push([i+4,t.soft,'Light',t.hard?'Escalated':r.audit,t]);
-   if(t.hard)rows.push([i+5,t.hard,levels[t.hard_effort],r.audit,t]);
+   reviewers(t,r).forEach(([,name,level,status],j)=>rows.push([i+4+j,name,level,status,t]));
  }
  return rows;
 }
-// A Hard escalation or retry limit needs an Orchestrator decision.
-const retryAction=t=>t.retry_action==='replace'?'Replace pair':t.retry_action==='replan'?'Replan task':'';
+const retryAction=t=>({replace:'Replace pair',replan:'Replan task',challenge:'Dispatch final review',rebuild:'Rebuild required'})[t.retry_action]||'';
 const phases={
  worker:['Working','#79baff'],soft:['Soft audit','#bc9aff'],hard:['Hard audit','#f0bd56'],
  lead:['Decision','#ff985f'],passed:['Passed','#60d9ad']
@@ -437,8 +451,9 @@ function ticket(t){
  const i=index(t),k=t.phase,role=k==='lead'?'orchestrator':k==='passed'?'worker':k;
  const name=k==='lead'?'Orchestrator':t[role];
  const active=working()&&['worker','soft','hard'].includes(k);
- const label=k==='passed'?(t.reused?'Pass reused':(t.hard?'Hard':'Soft')+' passed'):!working()?stage():
-       k==='lead'?retryAction(t)||'Needs decision':k==='worker'?roles(t).name:'In review';
+ const result=t.reused?'Pass reused':t.provisional?'Final review passed':(t.hard?'Hard':'Soft')+' passed';
+ const label=k==='passed'?result:!working()?stage():k==='lead'?retryAction(t)||'Needs decision':
+       k==='worker'?roles(t).name:t.provisional?'Final review':'In review';
  const mark=k==='passed'?icon('check',13):active?'<i class="bars"><i></i><i></i><i></i></i>':'<i class="dot"></i>';
  return `<button class="ticket" data-index="${i}" data-task="${esc(t.id)}" aria-pressed="${focusId===t.id}">
    <strong>${esc(t.goal)}</strong><span class="actor flex">${glyph(k==='lead'?-1:i,role,'small')}<span class="truncate">${esc(name)}</span></span>
@@ -447,18 +462,20 @@ function ticket(t){
 function inspect(t){
  const el=$('inspector');
  if(!t){el.innerHTML='<h3>'+esc(stage())+'</h3><p class="caption">'+esc(state.roadmap||'Waiting for assignments')+'</p>';return}
- const i=index(t),r=roles(t), [phase,color]=phases[t.phase];
+ const i=index(t),r=roles(t), [title,color]=phases[t.phase];
+ const phase=t.phase==='hard'&&t.provisional?'Final review':title;
+ const pending=t.provisional&&(t.retry_action==='challenge'||t.phase==='hard');
+ const last=t.provisional?'Final review':t.reviewed_by==='hard'?'Hard':'Soft';
  const person=(role,name,level,status)=>`<div class="person flex">${glyph(role==='orchestrator'?-1:i,role,'small')}<div>
-   <span class="name">${esc(name)}</span><span class="level">${({worker:'Worker',soft:'Soft audit',hard:'Hard audit',orchestrator:'Orchestrator'})[role]} · ${level}</span>
+   <span class="name">${esc(name)}</span><span class="level">${roleTitle(t,role,name)} · ${level}</span>
    <div class="result" style="--accent:${status==='Passed'||status==='Completed'?'var(--green)':status==='Waiting'?'var(--muted)':color}">${esc(status)}</div></div></div>`;
  const due=!demo&&t.eta&&state.phase!=='paused'?' · Due '+new Date(t.eta).toLocaleTimeString():'';
  el.innerHTML=`<div><div class="caption flex taskline"><span class="flag flex" style="--accent:${color}"><i class="dot"></i>${phase}</span>${t.integration?'Integration · ':''}${esc(t.id)}</div>
   <h3>${esc(t.goal)}</h3><div class="caption meta">Attempt ${t.attempt}${esc(due)}</div></div>
   <div class="people">${person('worker',t.worker,levels[t.effort],r.name)}
-  ${person('soft',t.soft,'Light',t.hard?'Escalated':r.audit)}
-  ${t.hard?person('hard',t.hard,levels[t.hard_effort],r.audit):''}
+  ${reviewers(t,r).map(args=>person(...args)).join('')}
   ${t.phase==='lead'?person('orchestrator','Orchestrator','Max',state.phase==='paused'?'Paused':retryAction(t)||'Retry or replace'):''}</div>
-  ${t.verdict?`<p id="decisionNote">Last verdict · ${t.reviewed_by==='hard'?'Hard':'Soft'} · ${esc(t.verdict)}</p>`:''}
+  ${t.verdict&&!pending?`<p id="decisionNote">Last verdict · ${last} · ${esc(t.verdict)}</p>`:''}
   ${state.roadmap?`<div id="focusRoadmap"><button class="link flex" data-roadmap>Roadmap ${icon('next',13)}</button><p>${esc(state.roadmap)}</p></div>`:''}`;
 }
 function moveCard(el,from){
@@ -495,6 +512,7 @@ function renderBoard(animate=false){
  $('boardStatus').textContent=stage()+' · '+passed().length+' of '+state.tasks.length+' passed';
  $('columns').innerHTML=Object.entries(phases).map(([phase,[title,tint]])=>{
    const list=state.tasks.filter(t=>t.phase===phase);
+   if(phase==='hard'&&list.some(t=>t.provisional))title=list.every(t=>t.provisional)?'Final review':'Hard / final';
    return `<section class="column" data-phase="${phase}" style="--accent:${tint}" aria-label="${title}">
     <h3 class="cap flex"><i class="dot"></i>${title}<span class="count">${list.length}</span></h3>
     <div class="stack">${list.map(ticket).join('')||'<div class="empty">No tasks</div>'}</div></section>`;
@@ -595,15 +613,16 @@ function details(){
    title='Assigned agents';
    html=roster().filter(([,name,effort,status,t])=>[name,effort,status,t?.goal].join(' ').toLocaleLowerCase().includes(q))
    .map(([i,name,level,status,t])=>{
-     const role=!t?'':name===t.worker?'Worker':name===t.soft?'Soft audit':'Hard audit';
-     return row(i,name,[role,level,t?.goal].filter(Boolean).join(' · '),status,t,!t?(i<0?'orchestrator':'dashboard'):name===t.worker?'worker':name===t.soft?'soft':'hard');
+     const role=!t?(i<0?'orchestrator':'dashboard'):name===t.worker?'worker':name===t.soft?'soft':'hard';
+     return row(i,name,[t&&roleTitle(t,role,name),level,t?.goal].filter(Boolean).join(' · '),status,t,role);
    }).join('')||'<p>No matching agents</p>';
  }else{
    title={all:'All tasks',passed:'Passed tasks',reviews:'In review'}[view];
    html=state.tasks.filter(t=>(view==='all'||(view==='passed'?t.phase==='passed':auditing(t)))&&
-   [t.id,t.goal,t.worker,t.soft,t.hard,t.phase==='lead'?'Orchestrator decision':t.phase,levels[t.effort]].join(' ').toLocaleLowerCase().includes(q)).map(t=>{
+   [t.id,t.goal,t.worker,t.soft,t.hard,t.provisional_hard,t.provisional?'Final review':'',t.phase==='lead'?'Orchestrator decision':t.phase,levels[t.effort]].join(' ').toLocaleLowerCase().includes(q)).map(t=>{
      const r=roles(t);
-     return row(index(t),t.goal,t.worker+' · '+r.kind+' audit by '+r.reviewer,t.phase==='worker'?r.name:r.audit,t);
+     const assignment=t.retry_action==='challenge'?retryAction(t):r.kind+' by '+r.reviewer;
+     return row(index(t),t.goal,t.worker+' · '+assignment,t.phase==='worker'?r.name:r.audit,t);
    }).join('');
    if(!html&&!q)html='<p>'+({passed:'No passed tasks yet',reviews:'No audits in progress',all:'No tasks assigned yet'})[view]+'</p>';
  }

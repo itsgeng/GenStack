@@ -20,10 +20,14 @@ LAUNCHER = "fixture-launcher"
 ORCHESTRATOR = "fixture-orchestrator"
 TARGET = "Render a local cue list.\nKeep all case and punctuation."
 PLAN = dict(op="plan", roadmap="parse, render, integrate",
-            goals={"overall": "consistent cue list", "parser": "preserve spelling"})
+            goals={"overall": "consistent cue list", "parser": "preserve spelling"},
+            acceptance={"overall": dict(method="visual", reject="A label is clipped"), "parser": "technical"})
 DECISION = dict(op="decision", question="How to display labels?", choice="Raw labels",
                 alternatives="Quoted labels make whitespace explicit", why="Keep labels readable")
-CHECKS = {"overall": "local playback fixture ok", "parser": "preserved 12/12 labels"}
+CHECKS = {"overall": dict(method="visual", verdict="PASS", source="cue list at 320px",
+                          observed="The long title wraps and the time stays visible.",
+                          challenge="Resized until the longest title wrapped to three lines."),
+          "parser": dict(verdict="PASS", observed="preserved 12/12 labels")}
 
 
 def assign(task="A", seconds=90, integrate=False):
@@ -34,6 +38,12 @@ def assign(task="A", seconds=90, integrate=False):
 def submit(task="A", attempt=1, version="v1", **changes):
     return dict(dict(op="submit", id=task, by=task + "-W", attempt=attempt, revision=version,
                      evidence="fixture run", eta_s=15), **changes)
+
+
+def integration_submit(task, **changes):
+    outcome = dict(method="visual", verdict="PASS", source="cue list at 480px",
+                   observed="All 12 labels fit with their timestamps.")
+    return submit(task, observations={"overall": outcome}, **changes)
 
 
 def review(task="A", attempt=1, version="v1", verdict="PASS", **changes):
@@ -50,11 +60,20 @@ def sign(op="approve", cycle=1, version="v1", **changes):
     return dict(dict(op=op, cycle=cycle, revision=version, user_ref="synthetic-response"), **changes)
 
 
+def final_review(task="I", version="v1", attempt=1):
+    reviewer = task + "-final"
+    start = dict(op="challenge", by=reviewer, id=task, attempt=attempt, revision=version, eta_s=60)
+    checks = dict(overall=dict(method="visual", source="print preview", verdict="PASS",
+                               observed="Start and end times remain visible on all pages.",
+                               challenge="Increased font size at the narrowest width."))
+    return [start, review(task, version=version, attempt=attempt, by=reviewer, checks=checks)]
+
+
 def successful_cycle(prefix="", version="v1"):
     task, verify = prefix + "A", prefix + "I"
     return [PLAN, assign(task), submit(task, version=version), review(task, version=version),
-            build(version), assign(verify, integrate=True), submit(verify, version=version),
-            review(verify, version=version, checks=CHECKS)]
+            build(version), assign(verify, integrate=True), integration_submit(verify, version=version),
+            review(verify, version=version, checks=CHECKS), *final_review(verify, version)]
 
 
 class LedgerFixture(unittest.TestCase):
@@ -201,8 +220,8 @@ class Ledger(LedgerFixture):
         self.assertNotIn(b'fixture-orchestrator', sample)
         self.change(submit())
         self.assertNotEqual(sample, data.read_bytes())
-        self.change(review(), build(), assign("I", integrate=True), submit("I"),
-                    review("I", checks=CHECKS))
+        self.change(review(), build(), assign("I", integrate=True), integration_submit("I"),
+                    review("I", checks=CHECKS), *final_review())
         self.assertIn(b'"phase":"awaiting_approval"', data.read_bytes())
         self.change(sign("reject"))
         self.assertIn(b'"cycle":2', data.read_bytes())
@@ -262,7 +281,9 @@ class Ledger(LedgerFixture):
         self.file.write_bytes(json.dumps(old).encode())
         self.change(submit(by="Orchestrator"), review())
         self.change(build(), fail=True)
-        self.change(build(by="lead"), assign("I", integrate=True), submit("I"), review("I", checks=CHECKS))
+        legacy_checks = dict(overall="Local playback matched", parser="Preserved 12/12 labels")
+        self.change(build(by="lead"), assign("I", integrate=True), submit("I"),
+                    review("I", checks=legacy_checks))
         self.change(sign())
         self.assertEqual(self.run_cli("show", self.project), self.state)
         self.assertEqual(self.task()["worker"], "Orchestrator")
@@ -363,12 +384,12 @@ class Ledger(LedgerFixture):
         self.change(submit("B"), review("B"))
         self.change(sign(), fail=True)
         self.change(assign("I", integrate=True), fail=True)
-        self.change(build(), assign("I", integrate=True), submit("I"))
+        self.change(build(), assign("I", integrate=True), integration_submit("I"))
         self.change(assign("C"), fail=True)
         self.change(review("I"), fail=True)
         for checks in ({"overall": "ok"}, dict(CHECKS, parser=""), dict(CHECKS, other="x")):
             self.change(review("I", checks=checks), fail=True)
-        self.change(review("I", checks=CHECKS))
+        self.change(review("I", checks=CHECKS), *final_review())
         self.assertEqual(self.state["phase"], "awaiting_approval")
         self.assertIsNone(self.state["next_wake_utc"])
 
@@ -384,10 +405,10 @@ class Ledger(LedgerFixture):
         self.assertEqual(self.state["build"]["revision"], "release")
         self.change(assign("C"), fail=True)
         self.change(assign("I", integrate=True))
-        self.change(submit("I", version="v1"), fail=True)
-        self.change(submit("I", version="release"))
+        self.change(integration_submit("I", version="v1"), fail=True)
+        self.change(integration_submit("I", version="release"))
         self.change(review("I", version="v1", checks=CHECKS), fail=True)
-        self.change(review("I", version="release", checks=CHECKS))
+        self.change(review("I", version="release", checks=CHECKS), *final_review(version="release"))
         self.assertEqual(self.state["revision"], "release")
 
     def test_local_build_requires_file_and_digest_together(self):
@@ -422,8 +443,8 @@ class Ledger(LedgerFixture):
         self.change(review("I", checks=CHECKS), fail=True)
         self.change(assign("I", integrate=True), fail=True)
         self.change(dict(assign("R", integrate=True), worker="I-W"), fail=True)
-        self.change(assign("R", integrate=True), submit("R", version="v2"),
-                    review("R", version="v2", checks=CHECKS))
+        self.change(assign("R", integrate=True), integration_submit("R", version="v2"),
+                    review("R", version="v2", checks=CHECKS), *final_review("R", "v2"))
         self.assertEqual(self.state["revision"], "v2")
 
     def test_reserve_orchestrator_and_legacy_identifiers(self):
@@ -463,7 +484,9 @@ class Ledger(LedgerFixture):
         self.assertEqual(self.state["decisions"], [dict(expected, cycle=1)])
         self.assertFalse(self.state["tasks"])
         self.assertNotIn("build", self.state)
-        self.change(*successful_cycle("new-", "v2"))
+        revised = successful_cycle("new-", "v2")
+        revised[0] = dict(PLAN, retest={"1": ["overall"]})
+        self.change(*revised)
         self.change(sign(version="v2"), fail=True)
         self.change(sign(cycle=2), fail=True)
         self.change(sign(cycle=2, version="v2"))

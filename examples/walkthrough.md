@@ -22,7 +22,7 @@ Look for `phase` set to `awaiting_approval`, `revision` set to `csv-v1` and `nex
 
 The Soft reviewer sees an extra line in the output. Is it another record or part of a quoted note? The reviewer marks the result `UNDECIDED`. A fresh Hard reviewer parses the output and confirms that the note still contains its line break.
 
-Once both components pass, the Orchestrator connects the CSV reader, duplicate filter and writer. A fresh integration pair checks the exact build, including a header-only file.
+Once both components pass, the Orchestrator connects the CSV reader, duplicate filter and writer. A fresh integration pair checks the exact build, including a header-only file. Its pass triggers a separate final review. A new reviewer combines quoted commas, empty fields and duplicates to challenge the result before the user sees it.
 
 ## Example handoff
 

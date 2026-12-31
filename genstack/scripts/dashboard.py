@@ -28,8 +28,17 @@ def _task(task_id, task, kept):
                reviewed_by=_text(task, "reviewed_by"))
     if _text(task, "hard") is not None:
         row["hard"] = task["hard"]
-    if row["phase"] == "lead" and task.get("retry_action") in ("replace", "replan"):
-        row["retry_action"] = task["retry_action"]
+    first = task.get("first_review")
+    if row["integration"] and isinstance(first, dict) and first.get("stage") in ("soft", "hard"):
+        row["provisional"] = first["stage"]
+        if first["stage"] == "hard" and _text(first, "by"):
+            row["provisional_hard"] = first["by"]
+            effort = first.get("effort")
+            row["provisional_effort"] = effort if effort in ("high", "xhigh", "max") else "high"
+    action = task.get("retry_action")
+    if row["phase"] == "lead" and (action in ("replace", "replan") or
+                                    "provisional" in row and action in ("challenge", "rebuild")):
+        row["retry_action"] = action
     if row["phase"] == "passed" and task_id in kept:
         row["reused"] = True
     return row

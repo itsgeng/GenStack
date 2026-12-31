@@ -4,10 +4,10 @@ import json
 import unittest
 
 if __package__:
-    from .test_ledger import (CHECKS, ORCHESTRATOR, PLAN, LedgerFixture, assign, build, review,
+    from .test_ledger import (CHECKS, ORCHESTRATOR, PLAN, LedgerFixture, assign, build, final_review, integration_submit, review,
                               sign, submit)
 else:
-    from test_ledger import (CHECKS, ORCHESTRATOR, PLAN, LedgerFixture, assign, build, review,
+    from test_ledger import (CHECKS, ORCHESTRATOR, PLAN, LedgerFixture, assign, build, final_review, integration_submit, review,
                              sign, submit)
 
 
@@ -122,7 +122,7 @@ class Dispatch(LedgerFixture):
     def test_approval_stops_checks_and_requires_timer_cleanup(self):
         self.write(PLAN, assign(), submit(), review(), build(), assign("I", 500, True))
         self.write(self.scheduled())
-        result = self.write(submit("I"), review("I", checks=CHECKS))
+        result = self.write(integration_submit("I"), review("I", checks=CHECKS), *final_review())
         self.assertEqual(result["phase"], "awaiting_approval")
         self.assertEqual(result["wake"]["action"], "cancel")
         self.assertIsNone(result["next_wake_utc"])
@@ -132,7 +132,7 @@ class Dispatch(LedgerFixture):
 
     def test_retry_decision_and_unchanged_rebuild(self):
         self.write(dict(PLAN, max_attempts=1), assign(), submit(), review(), build(),
-                   assign("I", 600, True), submit("I"))
+                   assign("I", 600, True), integration_submit("I"))
         blocked = self.write(review("I", verdict="FAIL", eta_s=10))
         self.assertEqual(blocked["attention"], {"I": "replan"})
         self.assertEqual(blocked["wake"]["action"], "stop")
