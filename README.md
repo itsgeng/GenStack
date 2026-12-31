@@ -34,7 +34,7 @@ For a manual install, copy the [genstack folder](genstack/) into your host’s s
 In a new Codex chat, type `$genstack` followed by the outcome, constraints and how to check the result.
 
 ```text
-$genstack Build an offline cue sheet checker that flags overlapping cues and exports a CSV.
+$genstack Build a weekly meal planner that turns my recipes into one grocery list.
 ```
 
 ### With a general LLM

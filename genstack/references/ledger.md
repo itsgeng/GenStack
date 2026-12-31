@@ -7,17 +7,17 @@ Use this optional helper for durable handoffs. Python 3.9 or later suffices. It 
 Run from a separate writable workspace. Replace `/path/to/skill` with the installed skill folder. Create a new project once.
 
 ```sh
-python /path/to/skill/scripts/genstack.py init . "Cue Table" "Build a sortable cue table with a CSV export."
-python /path/to/skill/scripts/genstack.py show "Cue Table"
-python /path/to/skill/scripts/genstack.py apply "Cue Table" 0 --file events.json
+python /path/to/skill/scripts/genstack.py init . "Meal Planner" "Build a weekly meal planner that turns my recipes into one grocery list."
+python /path/to/skill/scripts/genstack.py show "Meal Planner"
+python /path/to/skill/scripts/genstack.py apply "Meal Planner" 0 --file events.json
 ```
 
 `events.json` is one UTF-8 JSON object or a list of events. Omit `--file` to pipe JSON to stdin. The number after the project is the latest `version` from `show`. Each successful batch increments it once. A collision, stale version or invalid event leaves the existing checkpoint intact. Resume with `show` rather than reinitializing.
 
 ```json
 [
-  {"op":"plan","roadmap":"Read the existing format, implement sorting and export, then test a full round trip.","goals":{"overall":"The exported order equals the displayed order.","sort":"Ties retain input order.","export":"Quoted commas survive a CSV round trip."}},
-  {"op":"assign","id":"sort","goal":"Implement stable one-click sorting","worker":"W1","soft":"S1","eta_s":180}
+  {"op":"plan","roadmap":"Choose recipes for the week, combine their ingredients and check the grocery list.","goals":{"overall":"The list includes every ingredient from the selected meals.","schedule":"Removing a meal removes its ingredients from the totals.","totals":"Two recipes that use 2 and 3 eggs produce one entry for 5 eggs."}},
+  {"op":"assign","id":"totals","goal":"Combine quantities for matching ingredients and units","worker":"W1","soft":"S1","eta_s":180}
 ]
 ```
 
