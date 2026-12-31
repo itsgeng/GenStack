@@ -17,8 +17,10 @@ The full installer puts GenStack in `~/.agents/skills/genstack` and sets the [Co
 With Node.js, Git and Python 3.11 or later, run this once and start a fresh Codex session.
 
 ```sh
-npx --yes --package=github:itsgeng/GenStack genstack
+npx --yes --allow-git=root --package=github:itsgeng/GenStack genstack
 ```
+
+The [`--allow-git=root` flag](https://docs.npmjs.com/cli/v12/using-npm/config/#allow-git) lets npm 12 fetch GenStack from GitHub for this command only. It leaves your npm settings unchanged.
 
 From a downloaded checkout, run `python install.py` instead. Add `--dry-run` to preview the changes. The installer updates `agents.max_concurrent_threads_per_session` in `$CODEX_HOME/config.toml`, normally `~/.codex/config.toml`. It prints backup paths when it replaces a skill or updates existing settings. To undo the limit change, restore just that setting from the backup.
 
