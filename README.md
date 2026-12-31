@@ -6,15 +6,36 @@ GenStack takes a lot of inspiration from our overlord [Poteto](https://x.com/pot
 
 Give an AI agent a target. The Lead plans the work, assigns a worker and reviewer to each task, then **assembles, builds and tests the complete deliverable**. You get the result, the checks and the design choices it made along the way.
 
-```text
-$Genstack Build an offline cue sheet checker that flags overlapping cues and exports a CSV.
+## Install
+
+Run this in a terminal with Git and a current [Node.js LTS](https://nodejs.org/) installed.
+
+```sh
+npx skills add itsgeng/GenStack -g
 ```
+
+The [Skills CLI](https://skills.sh/docs/cli) installs GenStack across your projects. Omit `-g` to install it only in the current repository.
+
+**Using Codex?** You can skip the terminal and paste this into a Codex chat instead. Choose just one install method.
+
+```text
+$skill-installer https://github.com/itsgeng/GenStack/tree/main/genstack
+```
+
+<details>
+<summary>Manual installation</summary>
+
+For a manual install, copy the [genstack folder](genstack/) into your host’s skills directory. In Codex, use `~/.agents/skills/genstack/` for personal use or `.agents/skills/genstack/` in one repository.
+
+</details>
 
 ## Start a project
 
-### With a skill host
+In a new Codex chat, type `$genstack` followed by the outcome, constraints and how to check the result.
 
-Copy the [genstack folder](genstack/) into your host's skills directory. In Codex, use `~/.agents/skills/genstack/` for personal use or `.agents/skills/genstack/` in one repository. Start a new chat and select `$genstack`. Add the outcome, constraints and how you want it checked.
+```text
+$genstack Build an offline cue sheet checker that flags overlapping cues and exports a CSV.
+```
 
 ### With a general LLM
 
