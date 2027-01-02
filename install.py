@@ -188,7 +188,8 @@ def install(dry_run):
     with replace_skill(skill, source, previous, backup):
         if before != after:
             write_config(config, before, after, stamp)
-    print("GenStack is ready. Start a new Codex session to pick up changes.")
+    print("GenStack is ready. Existing Orchestrators with auto-reload check on their next wake, "
+          "resumption or work cycle. Ask older threads to reload GenStack in place once.")
 
 
 if __name__ == "__main__":

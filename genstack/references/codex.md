@@ -9,7 +9,7 @@ Use this mapping when these capabilities are exposed. Prefer the live tool descr
 
    ```text
    GenStack Orchestrator handoff
-   You are the new Orchestrator in this separate thread. Read <absolute SKILL.md> and references/codex.md.
+   You are the new Orchestrator in this separate thread. Run python "<absolute skill folder>/scripts/genstack.py" refresh and read both returned instructions. Without Python read <absolute SKILL.md> and references/codex.md directly. Follow automatic reload on subsequent turns.
    Project <absolute folder> in <host project>. Launcher <thread ID>. Scope <permissions and limits>.
    Verify this thread and the reserved checkpoint. Bind once. Start the live dashboard immediately. Never launch another Orchestrator.
    The exact target follows.
@@ -25,6 +25,14 @@ Use this mapping when these capabilities are exposed. Prefer the live tool descr
 - Route each bound project to its recorded `thread_id`. Older projects may still have a `<Name> | Lead Agent` title and a `GenStack Lead handoff` marker. Match these against the original reservation and host identity. Keep the existing thread and title. In another chat, link to it. In the bound thread, restore state and continue. Never `init` or `bind` again on a wake, retry or rejection. Leave approved projects closed.
 - With Python use the bundled CLI for every change. Do not write a second checkpoint script. For a local deliverable include the project-relative `file` and its `sha256` in the build event. At handoff require `phase=awaiting_approval`, matching `revision` and `build.revision`, checks for each goal, the independent final review on the same build and no wake. Read back every feedback update. If a legacy checkpoint fails validation preserve it and reconcile the original evidence first.
 
+## Automatic reload in the bound thread
+
+Use the installed `scripts/genstack.py` from the original skill path. On handoff or a reload-only message, run `refresh` without a project or any write command. This also works when an older ledger cannot be read. Keep `skill_revision` in thread context only after reading both returned instructions. On every wake, resumption, return from a wait and new work cycle, run `show PROJECT --compact --known-skill REV` before dispatch or review. Use `unknown` for REV if you lost the loaded revision.
+
+- On `reload: true` read both returned instructions and reopen relevant references from that installation, including the ledger rules before the next write. Apply [automatic skill reload](../SKILL.md#automatic-skill-reload) in this thread. Send the updated brief to each still-active worker and changed criteria to active reviewers via their existing agent IDs. Request a short revision acknowledgment. Reconcile pending deliveries even if a later check says `reload: false`. Never restart idle or finished agents for a refresh.
+- On `reload: false` keep the loaded instructions. Use the revision you actually read for the next comparison. If any receipt shows a different revision, run `refresh --known REV` before the next action. A digest alone does not confirm a reload. On `skill_error` or incomplete output, keep the last verified context and retry the read. Check the receipt before retrying any write.
+- With no Python, compare the installed instructions and references directly at the same points. Disclose unavailable checks. No extra timer, background polling or GitHub fetch is needed.
+
 ## Immediately after binding
 
 Start [the dashboard](dashboard.md) before the first worker assignment. Spawn one `low` setup agent with fresh context alongside planning. Open the page once and link it in the Orchestrator thread. On a resume, check existing status and reuse the view.
@@ -39,7 +47,7 @@ Start [the dashboard](dashboard.md) before the first worker assignment. Spawn on
 
 ## Wake procedure
 
-Use `python /path/to/skill/scripts/genstack.py wake PROJECT` immediately before waiting. Add `--leaving` if this turn will end with work still outstanding. This read-only command returns the current version, cycle, bound thread, action and relevant times. It cannot start a host timer.
+Use `python /path/to/skill/scripts/genstack.py wake PROJECT --known-skill REV` immediately before waiting. Apply any refreshed instructions first. Add `--leaving` if this turn will end with work still outstanding. This read-only command returns the current version, cycle, bound thread, action and relevant times. It cannot start a host timer.
 
 | Action | Orchestrator response |
 | --- | --- |
@@ -53,6 +61,6 @@ Use `python /path/to/skill/scripts/genstack.py wake PROJECT` immediately before 
 
 For `arm`, use Codex's local `automation_update` with kind `heartbeat` targeting the verified Orchestrator thread. Look for an existing timer for this project and thread before creating one, including after interruption. Choose the nearest supported wake to the earliest ETA. Include the project path, thread identity, current cycle, due time and stop conditions in a short prompt. Use a bounded schedule when supported. Verify the next occurrence actually exists. A timer can advance while the thread is busy without starting another turn. Check the deadline yourself on each return from a wait. When updating, preserve unrelated settings.
 
-A suitable wake instruction is “Resume the bound GenStack project in this thread. Verify the project path, cycle and saved state. Reconcile completions, handle overdue tasks, then update the existing wake. Stop and retire this timer if the cycle has changed, the project is paused, blocked, cancelled, awaiting approval or closed. Never create another Orchestrator or send approval reminders.”
+A suitable wake instruction is “Check the bound GenStack project in this thread. Verify its path, thread, cycle and saved state. Check the installed skill with `show PROJECT --compact --known-skill REV` using the revision last read in this thread or `unknown`. Apply any updated instructions in place. Stop and retire this timer if the cycle has changed, the project is paused, blocked, cancelled, awaiting approval or closed. Otherwise reconcile completions, handle overdue tasks and update the existing wake. Never create another Orchestrator or send approval reminders.”
 
 Read back the host ID, target, active state and next run. Record a [wake receipt](ledger.md#host-wake-receipts) only after verification. On a collision, reread the latest ledger and reconcile the host timer before retrying. Recheck host state on resume. If the host cannot schedule or verify the wake, clean up any partial timer, record the limitation and keep working with bounded in-session waits. Never claim delivery solely because the scheduler advanced its deadline.

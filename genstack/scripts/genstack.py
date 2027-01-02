@@ -23,6 +23,30 @@ def require(condition, reason):
         raise ValueError(reason)
 
 
+def skill_status(known=None):
+    """Compare the installed package with the instructions actually read in this thread."""
+    root = Path(__file__).resolve().parents[1]
+    core = ("SKILL.md", "references/codex.md")
+    paths = set(core) | {"references/ledger.md", "references/dashboard.md"}
+    for pattern in ("references/*.md", "scripts/*.py", "agents/*.yaml", "assets/*.html"):
+        paths.update(path.relative_to(root).as_posix() for path in root.glob(pattern))
+    digest = hashlib.sha256()
+    instructions = {}
+    for name in sorted(paths):
+        data = (root / name).read_bytes()
+        digest.update(name.encode("utf-8") + b"\0" + hashlib.sha256(data).digest())
+        if name in core:
+            instructions[name] = data.decode("utf-8-sig")
+            require(instructions[name].strip(), f"Empty skill instructions in {name}")
+    revision = digest.hexdigest()
+    result = {"skill_revision": revision}
+    if known is not None:
+        result["reload"] = known != revision
+        if result["reload"]:
+            result["instructions"] = instructions
+    return result
+
+
 def string(obj, key):
     value = obj.get(key)
     require(isinstance(value, str) and value.strip(), f"Missing text for {key}")
@@ -635,6 +659,9 @@ def update(path, args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="cmd", required=True)
+    refresh = commands.add_parser("refresh", help="Read installed instructions without opening a project")
+    refresh.add_argument("--known", dest="known_skill", default="", metavar="REV",
+                         help="Return instructions only if the loaded revision changed")
     init = commands.add_parser("init", help="Reserve a new project from the launching thread")
     for arg in ("parent", "name", "baseline"):
         init.add_argument(arg)
@@ -647,6 +674,9 @@ def main():
     wake = commands.add_parser("wake", help="Compute the current host action without scheduling or writing")
     wake.add_argument("project")
     wake.add_argument("--leaving", action="store_true", help="Request a heartbeat even for a short ETA")
+    for reader in (show, wake):
+        reader.add_argument("--known-skill", metavar="REV",
+                            help="Include updated instructions if REV differs. Use unknown after context loss.")
     viewer = commands.add_parser("dashboard", help="Refresh the dashboard without changing state")
     viewer.add_argument("project")
     viewer.add_argument("--open", action="store_true", help="Open the view in your browser")
@@ -663,6 +693,9 @@ def main():
             command.add_argument("--file", type=Path)
             command.add_argument("--full", action="store_true", help="Return the full show result")
     args = parser.parse_args()
+    if args.cmd == "refresh":
+        print(json.dumps(skill_status(args.known_skill), separators=(",", ":")))
+        return
     if args.cmd == "init":
         state = create(args.name, args.baseline, actor(args.launcher_id))
         folder = Path(args.parent) / args.name
@@ -693,6 +726,7 @@ def main():
             state = load_checkpoint(path.read_bytes())[0]
         else:
             state = update(path, args)
+    pretty = False
     if args.cmd == "wake":
         result = wakes.instructions(state, now(), args.leaving)
     elif args.cmd == "apply" and not args.full:
@@ -703,9 +737,17 @@ def main():
             require(args.task in state["tasks"], "No such active task")
             result.update(id=args.task, task=state["tasks"][args.task])
     else:
-        print(json.dumps(dict(summary(state), project=str(folder.resolve())), indent=2))
-        return
-    print(json.dumps(result, separators=(",", ":")))
+        result = dict(summary(state), project=str(folder.resolve()))
+        pretty = True
+    # Revision metadata belongs to this readback, never to the project or its history.
+    try:
+        result.update(skill_status(getattr(args, "known_skill", None)))
+    except (OSError, ValueError) as exc:
+        # An incomplete installation must not hide the receipt of an already committed write.
+        if getattr(args, "known_skill", None) is not None:
+            raise
+        result["skill_error"] = str(exc)
+    print(json.dumps(result, indent=2) if pretty else json.dumps(result, separators=(",", ":")))
 
 
 if __name__ == "__main__":

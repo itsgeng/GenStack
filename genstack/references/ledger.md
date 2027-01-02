@@ -20,6 +20,19 @@ python /path/to/skill/scripts/genstack.py apply "Audio Trimmer" 1 --file events.
 
 `bind` stores the new `thread_id`, opens planning and creates the dashboard. Start the [Light helper](dashboard.md) immediately. Use the committed version from the latest receipt for each additional event. Binding the launcher, rebinding a project or writing from another thread fails. The CLI reads `CODEX_THREAD_ID`. Only if the host omits it, pass the verified ID via `--launcher-id` to `init` and `--thread-id` to subsequent writes. Never set a fabricated identity. Use `show` for read-only inspection from either thread.
 
+## Read installed updates
+
+The CLI includes `skill_revision` in JSON receipts. It fingerprints the installed skill, reference files, Python helpers, agent metadata and dashboard template by path and content. It is independent of the checkpoint `version` and build `revision`. Never copy it into the ledger. Compare with the revision the Orchestrator has actually loaded.
+
+```sh
+python /path/to/skill/scripts/genstack.py refresh
+python /path/to/skill/scripts/genstack.py refresh --known REV
+python /path/to/skill/scripts/genstack.py show "Audio Trimmer" --compact --known-skill REV
+python /path/to/skill/scripts/genstack.py wake "Audio Trimmer" --known-skill REV
+```
+
+Replace `REV` with that revision or `unknown`. The first command always returns the current instructions without opening any project. The others return `reload: false` when unchanged or `reload: true` with `instructions` containing `SKILL.md` and `references/codex.md`. Follow the [Orchestrator procedure](codex.md#automatic-reload-in-the-bound-thread) to apply changes and confirm receipt. These reads never write or migrate a checkpoint, run a timer or send messages. A regular receipt with `skill_error` still reports the operation's result.
+
 ## Compact updates
 
 `apply` confirms the saved checkpoint under the writer lock and prints a compact receipt with version, phase, cycle, counts, touched tasks, required decisions and wake status. It lists up to eight changes and eight decisions, with counts for larger batches. Check the receipt after each write. Do not print the full checkpoint after every assignment.

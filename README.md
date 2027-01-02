@@ -14,7 +14,7 @@ Give GenStack a target. The Orchestrator plans the work, pairs each worker with 
 
 The full installer puts GenStack in `~/.agents/skills/genstack` and sets the [Codex concurrent subagent limit](https://developers.openai.com/codex/config-reference/) to **100** for all projects using your Codex home. It backs up changed files and leaves unrelated settings alone. The Orchestrator chooses how many agents to use for each project. The host and your usage limits still apply.
 
-With Node.js, Git and Python 3.11 or later, run this once and start a fresh Codex session.
+With Node.js, Git and Python 3.11 or later, run this command to install or update GenStack. Start a fresh Codex session after the first install. For existing projects, see [automatic skill reload](#automatic-skill-reload).
 
 ```sh
 npx --yes --allow-git=root --package=github:itsgeng/GenStack genstack
@@ -113,6 +113,16 @@ The first integration pass is provisional. A new reviewer at High reasoning or a
 The [local ledger](genstack/references/ledger.md#independent-final-review) records who inspected the build, which tests they tried and what they observed. It blocks incomplete reviews. Judgment still depends on the reviewers and their access to the actual work.
 
 **Upgrading an existing project?** New plans use these review rules automatically. Existing plans keep their original records until the Orchestrator replans in the same thread.
+
+### Automatic skill reload
+
+After you install an update, the Orchestrator checks the local skill when it wakes, resumes or starts a new work cycle. If the contents changed, it reads the new instructions and passes them to active workers and affected reviewers. It keeps the same thread, progress, decisions and approval state. Paused projects stay paused.
+
+For a project started before [automatic reload](genstack/references/codex.md#automatic-reload-in-the-bound-thread), send the existing Orchestrator this once.
+
+> Reload the installed GenStack skill in this thread. Preserve the checkpoint and current status. Apply the new instructions to active agents without restarting work.
+
+These checks use the local installation. They never download updates or add a polling timer. If you use the standalone prompt in a chat without file access, paste the updated instructions into that chat.
 
 ## How GenStack limits repeat work
 

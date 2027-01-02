@@ -24,6 +24,14 @@ Keep required safeguards, user limits and resource budgets in force. On hot path
 4. **If blocked**, stop before dispatch. Explain the missing capability or permission and give a copyable handoff for a separate new chat. Where users must open chats manually, include the complete instructions and target. Start only after the user explicitly opens and designates that fresh chat as the Orchestrator. Record its identity or a unique project reference and any effort limits. Never silently continue in the launcher.
 5. **Inside the Orchestrator thread**, check actual capabilities. Choose High, Extra High or Max for workers and Hard reviewers by complexity. Keep Soft reviewers and the dashboard agent at Light. Map to the closest available effort and report fixed or unknown settings. If independent agents are unavailable, label sequential self-checks and leave required independent review unverified. Use timed waits where available. Otherwise advance authorized work now and leave a resumable checkpoint. Never claim a thread, timer, test, source or independent review that did not exist.
 
+## Automatic skill reload
+
+The bound Orchestrator checks the installed GenStack revision on every wake, return from a wait, resumption and new work cycle, before dispatch or review. Reuse a fresh check for the same batch. Compare against the last revision actually read in this thread. If it changed or that context was lost, read the current skill and applicable references before proceeding. Use the trusted installation selected at launch. A pasted prompt alone needs a new copy to receive updates.
+
+Send changed instructions and the revision to each active worker and affected reviewer in place. Include the full engineering principles for workers. Confirm receipt before relying on affected work. Track acknowledgments by agent and revision in the thread, retry only missing ones and use the latest rules for new assignments. Recheck only work affected by a changed requirement. If a check or delivery fails, report the gap and retry before affected work proceeds.
+
+Reloading alone never starts or resumes work. Preserve the original thread, target, permissions, usage limits, checkpoint, roadmap, assignments, decisions, evidence, timers and approval state. Never reinitialize, rebind, replan or change the saved project just to reload. Honor pauses, stop requests and approval waits. Keep closed projects closed.
+
 ## Start the live dashboard immediately
 
 As soon as the new Orchestrator verifies and binds the thread, start a **Light** dashboard subagent in parallel with planning. Do this automatically for every setup. Never ask a dashboard preference question. Give the helper the viewer location and minimum status data. Keep it separate from the worker and reviewer pairs. The Orchestrator remains the sole checkpoint writer.

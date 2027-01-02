@@ -60,6 +60,17 @@ class Package(unittest.TestCase):
         self.assertIn("verbatim in every worker brief, including repairs, replacements and integration", portable)
         self.assertIn("../SKILL.md#engineering-principles", codex)
 
+    def test_reload_instructions_reach_portable_and_codex_hosts(self):
+        portable = (ROOT / "GenStack.md").read_text(encoding="utf-8")
+        codex = (ROOT / "genstack/references/codex.md").read_text(encoding="utf-8")
+        section = portable.split("## Automatic skill reload", 1)[1].split("\n## ", 1)[0]
+        for rule in ("every wake", "new work cycle", "each active worker", "Confirm receipt",
+                     "Preserve the original thread", "Keep closed projects closed"):
+            self.assertIn(rule, section)
+        for command in ("show PROJECT --compact --known-skill REV", "wake PROJECT --known-skill REV",
+                        "refresh --known REV"):
+            self.assertIn(command, codex)
+
     def test_workflow_assets(self):
         for name in ("genstack.svg", "genstack-dark.svg"):
             diagram = ET.parse(ROOT / "docs" / name).getroot()
