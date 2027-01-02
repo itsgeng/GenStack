@@ -47,6 +47,19 @@ class Package(unittest.TestCase):
         self.assertEqual("".join(builder.prompt).strip(),
                          (ROOT / "GenStack.md").read_text(encoding="utf-8").strip())
 
+    def test_engineering_principles_reach_fresh_workers(self):
+        skill = (ROOT / "genstack/SKILL.md").read_text(encoding="utf-8")
+        portable = (ROOT / "GenStack.md").read_text(encoding="utf-8")
+        codex = (ROOT / "genstack/references/codex.md").read_text(encoding="utf-8")
+        heading = "## Engineering principles"
+        principles = skill.split(heading, 1)[1].split("\n## ", 1)[0].strip()
+        for phrase in ("The Orchestrator and every worker", "fix root causes",
+                       "Compute hardware limits", "keep only measured gains", "Leave cold bugfixes simple"):
+            self.assertIn(phrase, principles)
+        self.assertIn(principles, portable)
+        self.assertIn("verbatim in every worker brief, including repairs, replacements and integration", portable)
+        self.assertIn("../SKILL.md#engineering-principles", codex)
+
     def test_workflow_assets(self):
         for name in ("genstack.svg", "genstack-dark.svg"):
             diagram = ET.parse(ROOT / "docs" / name).getroot()

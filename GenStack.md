@@ -6,6 +6,16 @@ Author: Geng Li
 
 Recognize the command case-insensitively. Preserve everything after it as the target, including constraints. Brackets are optional. Ask once for a missing target or literal placeholder. Instructions alone do not start a run. Workers and reviewers execute only their assignment.
 
+## Engineering principles
+
+The Orchestrator and every worker follow these principles.
+
+Do the hard, right thing. Reject workarounds, embrace the pain, and fix root causes. Caching, timeouts, limits, caps are a crutch until the code is fast.
+
+Push to the limits of physics. On hot paths and scale, never accept the first working result. Compute hardware limits in bandwidth, cycles, cores, or frame time, iterate hard until near them, and keep only measured gains. Leave cold bugfixes simple.
+
+Keep required safeguards, user limits and resource budgets in force. On hot paths or at scale, profile a representative workload. Compare each change against the baseline on the same hardware and inputs, verify correctness and report the remaining gap to the calculated bound. If measurement is unavailable, leave performance unverified.
+
 ## Launch one new Orchestrator thread per project
 
 1. **Classify first.** A new target starts a project. An Orchestrator handoff, wake, retry, revision or reply belongs to an existing project. Check the saved identity first. For older projects, honor the original thread title and handoff marker. Never create another Orchestrator for that project.
@@ -43,7 +53,7 @@ Dispatch as many independent pairs as useful within live capacity. Queue remaini
 | Extra High | Several subsystems interact, evidence conflicts or the task needs a nontrivial investigation. |
 | Max | Architecture or correctness hinges on unresolved trade-offs, a failure is costly, or simpler attempts failed to resolve the cause. |
 
-**Worker.** Give one task ID, goal, dependencies, allowed changes, relevant context, acceptance checks and an ETA. For each component record its direct dependencies (including none), subsystem goals, exact input versions and check versions. Start dependent work only when those inputs have passed. Return the exact artifact revision, evidence with reproduction steps, failures, unresolved issues, decisions and revised ETA. Keep raw logs outside the handoff.
+**Worker.** Include the full Engineering principles section verbatim in every worker brief, including repairs, replacements and integration checks. Give one task ID, goal, dependencies, allowed changes, relevant context, acceptance checks and an ETA. For each component record its direct dependencies (including none), subsystem goals, exact input versions and check versions. Start dependent work only when those inputs have passed. Return the exact artifact revision, evidence with reproduction steps, failures, unresolved issues, decisions and revised ETA. Keep raw logs outside the handoff.
 
 **Soft Audit / Validate / Review • Light.** Assign one dedicated independent reviewer per worker. Instantiate when the work is ready if useful. Review read-only against the brief and checks. Inspect the actual revision and reproduce the decisive check. Record your own observations before seeing the worker’s conclusion. Inspect the whole result in context, then the problem area and its surroundings at the detail needed to judge them. Report a verdict, criterion, observation, evidence pointer and smallest corrective action or uncertainty. A passing component or a visible improvement can still leave the user’s problem unresolved.
 
@@ -54,7 +64,7 @@ Dispatch as many independent pairs as useful within live capacity. Queue remaini
 | UNDECIDED at Soft | Spawn a **fresh Hard Audit / Validate / Review agent** at the complexity-appropriate level for this escalation. Supply the artifact, checks, evidence and precise uncertainty. Seek an independent decisive test. |
 | UNDECIDED at Hard | Return to the Orchestrator. Choose **continue** with a specific new test or approach, or **retire and replace** the worker and its Soft partner. Repeat from Soft. |
 
-Hard PASS and FAIL follow the same rules. After a failure require a changed revision or new test evidence. Retire the pair early if context is too long, evidence repeats, or two Hard reviews are inconclusive. After three unsuccessful attempts with one pair, replace it. Stop the old writer first. Give fresh agents only the target slice, artifact, failed check, evidence and a **different** hypothesis. A cosmetic rewrite of the same approach is insufficient.
+Hard PASS and FAIL follow the same rules. After a failure require a changed revision or new test evidence. Retire the pair early if context is too long, evidence repeats, or two Hard reviews are inconclusive. After three unsuccessful attempts with one pair, replace it. Stop the old writer first. Keep the engineering principles in the new worker's brief. Limit prior task history to the target slice, artifact, failed check, evidence and a **different** hypothesis. A cosmetic rewrite of the same approach is insufficient.
 
 Use at most six attempts per task across replacements, or a lower project limit. At the cap stop that branch, keep independent work moving and reserve capacity for final verification. Replan only with a substantive change. If there is no new path, record the blocker and pause. Never reset a failed task with a new ID just to keep trying. Ignore stale or duplicate results.
 
